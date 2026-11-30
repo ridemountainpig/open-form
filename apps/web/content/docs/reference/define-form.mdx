@@ -223,8 +223,32 @@ answers. `true` keeps unfinished answers in the respondent's browser for 7
 days; `{ expires: '1d' }` sets another lifetime. Drafts never leave the
 browser and are cleared on submit, when the form closes, fills up or the
 respondent has already answered, and when you turn `drafts` off. Opening any
-form also clears expired drafts of the others. A restored draft shows a notice
-with a button to start over.
+form also clears expired drafts of the others.
+
+Coming back to a draft left past the first step, the respondent is asked
+"You stopped at step 3 last time. Pick up where you left off?" with
+**Continue** and **Start over**. The answers are already filled in either way.
+A draft on the first step shows a notice with a button to start over instead.
+
+Each draft remembers the shape of the form it was saved on: its steps, fields,
+field types, choices and conditions. Rewording a label or translating the form
+keeps everyone's place. When the shape changes, the respondent starts again
+from the first step with the answers that still fit: fields the form no longer
+has and choices it no longer offers are dropped.
+
+### Resume links
+
+Multi-step forms with drafts show **Continue on another device** under the
+step's buttons once something is answered. It copies a link to the form that
+carries the answers and the current step in its `#of-resume=` fragment, so the
+respondent can finish on their phone or another browser. Browsers never send
+the fragment to a server, and the form takes it out of the address bar once
+read, then keeps the answers as that browser's draft. A resume link replaces
+the draft the browser already had for the form.
+
+The link holds the answers themselves, so anyone who gets it can read them;
+the form says so when it's copied. The server validates resumed answers like
+any other, and the link works only while the form keeps drafts.
 
 ## Dates and time zones
 

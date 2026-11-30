@@ -124,9 +124,9 @@ A `Layout` receives ready-made regions (`LayoutUIProps`) and arranges them:
     intro: { type: 'ReactNode', description: 'Top-level content outside any Page, in a multi-page form. A form without pages puts all its content in content.' },
     content: { type: 'ReactNode', description: 'The current step, or the Success or Notice screen.' },
     alert: { type: 'ReactNode', description: 'Live region for form-level errors. Always render it.' },
-    actions: { type: 'ReactNode', description: 'The rendered Nav: Back, Next, Submit.' },
+    actions: { type: 'ReactNode', description: 'The rendered Nav (Back, Next, Submit), plus Continue on another device when the form keeps drafts.' },
     aside: { type: 'ReactNode', description: 'The Form aside content, if any. FocusLayout leaves it out.' },
-    banner: { type: 'ReactNode', description: 'Status line, such as a restored-draft notice.' },
+    banner: { type: 'ReactNode', description: 'Status line, such as a restored-draft notice or the question whether to continue a draft.' },
   }}
 />
 

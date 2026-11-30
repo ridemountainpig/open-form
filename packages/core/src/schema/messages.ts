@@ -68,6 +68,12 @@ export type Messages = {
   notFoundMessage: string;
   draftRestored: string;
   draftDiscard: string;
+  /** Asked on return to a draft left past the first step; `{step}` is that step's number. */
+  draftResume: string;
+  draftContinue: string;
+  resumeLink: string;
+  resumeLinkCopied: string;
+  resumeLinkManual: string;
 };
 
 const en: Messages = {
@@ -137,6 +143,12 @@ const en: Messages = {
   notFoundMessage: 'The link may be mistyped, or this form is no longer available.',
   draftRestored: 'We restored the answers you left unfinished.',
   draftDiscard: 'Start over',
+  draftResume: 'You stopped at step {step} last time. Pick up where you left off?',
+  draftContinue: 'Continue',
+  resumeLink: 'Continue on another device',
+  resumeLinkCopied: 'Link copied. It holds your answers, so anyone with it can see them.',
+  resumeLinkManual:
+    'Copy this link to continue on another device. Anyone with it can see your answers.',
 };
 
 const zhTW: Messages = {
@@ -204,6 +216,11 @@ const zhTW: Messages = {
   notFoundMessage: '連結可能有誤，或這份表單已不再公開。',
   draftRestored: '已還原你上次未完成的回答。',
   draftDiscard: '重新開始',
+  draftResume: '你上次填到第 {step} 步，要從那裡繼續嗎？',
+  draftContinue: '繼續填寫',
+  resumeLink: '換個裝置繼續填',
+  resumeLinkCopied: '已複製連結。連結裡有你的回答，拿到的人都看得到。',
+  resumeLinkManual: '複製這條連結，就能在另一台裝置繼續填。拿到連結的人都看得到你的回答。',
 };
 
 // Mainland conventions: 您, 提交, 邮箱.
@@ -272,6 +289,11 @@ const zhCN: Messages = {
   notFoundMessage: '链接可能有误，或这份表单已不再公开。',
   draftRestored: '已恢复您上次未完成的回答。',
   draftDiscard: '重新开始',
+  draftResume: '您上次填到第 {step} 步，要从那里继续吗？',
+  draftContinue: '继续填写',
+  resumeLink: '换个设备继续填',
+  resumeLinkCopied: '已复制链接。链接里有您的回答，拿到的人都能看到。',
+  resumeLinkManual: '复制这条链接，就能在另一台设备继续填。拿到链接的人都能看到您的回答。',
 };
 
 // Polite form (です・ます), the norm for forms addressed to the public.
@@ -343,6 +365,13 @@ const ja: Messages = {
   notFoundMessage: 'リンクが間違っているか、このフォームは公開を終了しています。',
   draftRestored: '前回途中まで入力した回答を復元しました。',
   draftDiscard: '最初からやり直す',
+  draftResume: '前回はステップ {step} まで進みました。続きから再開しますか？',
+  draftContinue: '続きから',
+  resumeLink: '別の端末で続ける',
+  resumeLinkCopied:
+    'リンクをコピーしました。回答が含まれているため、リンクを知っている人は誰でも見られます。',
+  resumeLinkManual:
+    'このリンクをコピーすると、別の端末で続きを入力できます。リンクを知っている人は誰でも回答を見られます。',
 };
 
 const CATALOG: Record<Locale, Messages> = { en, 'zh-TW': zhTW, 'zh-CN': zhCN, ja };

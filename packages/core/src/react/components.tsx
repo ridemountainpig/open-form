@@ -149,7 +149,7 @@ export type LayoutUIProps = {
   content: ReactNode;
   /** Live region for form-level errors. Keep it rendered. */
   alert: ReactNode;
-  /** Back / Next / Submit. */
+  /** Back / Next / Submit, plus "Continue on another device" when the form keeps drafts. */
   actions: ReactNode;
   /** `<Form aside>` content, if any. */
   aside: ReactNode;
