@@ -265,7 +265,7 @@ https://forms.example.com/f/meetup#name=Ada%20Lovelace&email=ada%40example.com
   as a price, a discount or an invite code.
 
 `FormHost` takes the same answers as its `prefill` prop; read them from your own
-page with `readLinkPrefill(config.prefill, location.search, location.hash)`.
+page with `readLinkPrefill(config.prefill ?? [], location.search, location.hash)`.
 
 ## Dates and time zones
 

@@ -75,6 +75,10 @@ describe('prefillAnswers', () => {
     });
   });
 
+  it('keeps an explicit false for a checkbox', () => {
+    expect(prefillAnswers(schema, ['conduct'], { conduct: 'false' })).toEqual({ conduct: false });
+  });
+
   it('drops a number that is not one', () => {
     expect(prefillAnswers(schema, ['guests'], { guests: 'two' })).toEqual({});
   });
@@ -107,6 +111,12 @@ describe('withoutPrefill', () => {
     expect(
       withoutPrefill('https://x.test/f/meetup?lang=ja&email=a%40b.co#name=Ada', ['name', 'email']),
     ).toBe('https://x.test/f/meetup?lang=ja');
+  });
+
+  it('leaves an unrelated fragment alone when the answers are in the query string', () => {
+    expect(withoutPrefill('https://x.test/f/meetup?email=a%40b.co#top', ['email'])).toBe(
+      'https://x.test/f/meetup#top',
+    );
   });
 
   it('returns null when the link carries no prefilled answers', () => {

@@ -47,13 +47,15 @@ export function readLinkPrefill(
 export function withoutPrefill(href: string, allowed: readonly string[]): string | null {
   const url = new URL(href);
   const [hash, search] = linkParams(url.search, url.hash);
-  if (!allowed.some((name) => hash?.has(name) || search?.has(name))) return null;
+  const inHash = allowed.some((name) => hash?.has(name));
+  const inSearch = allowed.some((name) => search?.has(name));
+  if (!inHash && !inSearch) return null;
   for (const name of allowed) {
     hash?.delete(name);
     search?.delete(name);
   }
-  url.search = search?.toString() ?? '';
-  url.hash = hash?.toString() ?? '';
+  if (inSearch) url.search = search?.toString() ?? '';
+  if (inHash) url.hash = hash?.toString() ?? '';
   return url.href;
 }
 
@@ -63,7 +65,7 @@ function prefillValue(field: FieldSchema, raw: unknown): unknown {
   const value = coerceValue(field, field.type === 'checkbox-group' ? raw : first);
   if (!CHOICE_TYPES.has(field.type)) {
     if (field.type === 'number' && typeof value !== 'number') return undefined;
-    return isFilled(value) || value === true ? value : undefined;
+    return isFilled(value) || typeof value === 'boolean' ? value : undefined;
   }
   const options = new Set(field.options?.map((o) => o.value));
   if (Array.isArray(value)) {

@@ -587,11 +587,20 @@ function InteractiveForm({
     prefillApplied.current = true;
     const fresh = prefillOverDraft(prefilled, restoredValues.current);
     if (Object.keys(fresh).length === 0) return;
+    const defaults = new Map([...registry].map((field) => [field.name, field.getDefault()]));
+    const baseline = (name: string) =>
+      ownValue(props.defaultValues ?? {}, name) ?? defaults.get(name);
+    // `touched` only changes on blur, so a value that moved off its default
+    // was typed (or cleared) before the schema arrived.
+    const edited = (values: FormValues, name: string) =>
+      JSON.stringify(ownValue(values, name) ?? null) !== JSON.stringify(baseline(name) ?? null);
     store.setState((s) => {
-      const untouched = Object.entries(fresh).filter(([name]) => !ownValue(s.touched, name));
+      const untouched = Object.entries(fresh).filter(
+        ([name]) => !ownValue(s.touched, name) && !edited(s.values, name),
+      );
       return { values: { ...s.values, ...Object.fromEntries(untouched) } };
     });
-  }, [collected, prefilled, store]);
+  }, [collected, prefilled, props.defaultValues, registry, store]);
 
   const startOver = useCallback(() => {
     if (formId) clearDraft(formId);
