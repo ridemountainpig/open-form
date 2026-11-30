@@ -1,5 +1,49 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clearDraft, draftLifetime, readDraft, sweepDrafts, writeDraft } from './drafts.ts';
+import type { FormSchema } from '../schema/index.ts';
+import {
+  clearDraft,
+  draftLifetime,
+  draftVersion,
+  keepAnswers,
+  readDraft,
+  readResumeLink,
+  resumeLink,
+  sweepDrafts,
+  withoutResume,
+  writeDraft,
+} from './drafts.ts';
+
+const schema: FormSchema = {
+  id: 'rsvp',
+  pages: [
+    { index: 0, when: [] },
+    { index: 1, title: 'Talks', when: [] },
+  ],
+  fields: [
+    { name: 'name', type: 'text', label: 'Name', page: 0, when: [] },
+    {
+      name: 'topics',
+      type: 'checkbox-group',
+      page: 1,
+      when: [],
+      options: [
+        { value: 'ai', label: 'AI' },
+        { value: 'web', label: 'Web' },
+      ],
+    },
+    {
+      name: 'size',
+      type: 'radio',
+      page: 1,
+      when: [],
+      options: [
+        { value: 's', label: 'S' },
+        { value: 'm', label: 'M' },
+      ],
+    },
+    { name: 'seat', type: 'custom', page: 1, when: [] },
+  ],
+};
 
 const memory = new Map<string, string>();
 
@@ -61,5 +105,86 @@ describe('drafts', () => {
     Reflect.deleteProperty(globalThis, 'localStorage');
     expect(() => writeDraft('rsvp', { values: {}, step: 0 }, 60_000)).not.toThrow();
     expect(readDraft('rsvp', 60_000)).toBeNull();
+  });
+
+  it('round-trip the form version, and read drafts saved before it was kept', () => {
+    writeDraft('rsvp', { values: { name: 'Amy' }, step: 1, version: 'abc' }, 60_000);
+    expect(readDraft('rsvp', 60_000)?.version).toBe('abc');
+    memory.set(
+      'open-form:draft:rsvp',
+      JSON.stringify({ savedAt: Date.now(), values: { name: 'Amy' }, step: 1 }),
+    );
+    expect(readDraft('rsvp', 60_000)).toEqual({ values: { name: 'Amy' }, step: 1 });
+  });
+});
+
+describe('draftVersion', () => {
+  it('ignores wording but not steps, fields, types or choices', () => {
+    const base = draftVersion(schema);
+    const reworded: FormSchema = {
+      ...schema,
+      title: 'RSVP',
+      pages: schema.pages.map((p) => ({ ...p, title: 'Renamed' })),
+      fields: schema.fields.map((f) => ({ ...f, label: 'Renamed', description: 'More' })),
+    };
+    expect(draftVersion(reworded)).toBe(base);
+    const moved = { ...schema, fields: schema.fields.map((f) => ({ ...f, page: 0 })) };
+    expect(draftVersion(moved)).not.toBe(base);
+    const retyped = {
+      ...schema,
+      fields: schema.fields.map((f) => (f.name === 'name' ? { ...f, type: 'email' as const } : f)),
+    };
+    expect(draftVersion(retyped)).not.toBe(base);
+    const rechoiced = {
+      ...schema,
+      fields: schema.fields.map((f) =>
+        f.name === 'size' ? { ...f, options: [{ value: 'l', label: 'L' }] } : f,
+      ),
+    };
+    expect(draftVersion(rechoiced)).not.toBe(base);
+  });
+});
+
+describe('keepAnswers', () => {
+  it('drops fields the form no longer has and choices it no longer offers', () => {
+    expect(
+      keepAnswers(schema, {
+        name: ' Amy ',
+        gone: 'x',
+        topics: ['ai', 'crypto'],
+        size: 'xl',
+        seat: { row: 2 },
+      }),
+    ).toEqual({ name: ' Amy ', topics: ['ai'], seat: { row: 2 } });
+  });
+});
+
+describe('resume links', () => {
+  const draft = { values: { name: '林小美 🎉', topics: ['ai'] }, step: 1, version: 'v1' };
+
+  it('carry the draft in the fragment, unicode included, and keep the query', () => {
+    const link = resumeLink('https://x.test/f/rsvp?lang=ja', draft) ?? '';
+    const url = new URL(link);
+    expect(url.search).toBe('?lang=ja');
+    expect(url.hash).toMatch(/^#of-resume=[\w-]+$/);
+    expect(readResumeLink(link)).toEqual(draft);
+  });
+
+  it('come out of the address bar once read', () => {
+    const link = resumeLink('https://x.test/f/rsvp?lang=ja', draft) ?? '';
+    expect(withoutResume(link)).toBe('https://x.test/f/rsvp?lang=ja');
+    expect(withoutResume('https://x.test/f/rsvp#top')).toBeNull();
+  });
+
+  it('are not made when the answers would not fit', () => {
+    const long = { values: { story: 'x'.repeat(160_000) }, step: 0 };
+    expect(resumeLink('https://x.test/f/rsvp', long)).toBeNull();
+  });
+
+  it('ignore a broken or oversized link', () => {
+    expect(readResumeLink('https://x.test/f/rsvp#of-resume=%%%')).toBeNull();
+    expect(readResumeLink('https://x.test/f/rsvp#of-resume=WzFd')).toBeNull();
+    expect(readResumeLink(`https://x.test/f/rsvp#of-resume=${'a'.repeat(200_001)}`)).toBeNull();
+    expect(readResumeLink('https://x.test/f/rsvp')).toBeNull();
   });
 });

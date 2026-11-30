@@ -66,7 +66,18 @@ import {
   ScopeContext,
   useRuntime,
 } from './context.ts';
-import { clearDraft, draftLifetime, readDraft, sweepDrafts, writeDraft } from './drafts.ts';
+import {
+  clearDraft,
+  draftLifetime,
+  draftVersion,
+  keepAnswers,
+  readDraft,
+  readResumeLink,
+  resumeLink,
+  sweepDrafts,
+  withoutResume,
+  writeDraft,
+} from './drafts.ts';
 import { type FormLanguage, TranslateContext, type Translator } from './i18n.tsx';
 import { InspectContext } from './inspect.ts';
 import { conditionFromProps } from './layout.tsx';
@@ -276,6 +287,7 @@ export function Form(props: FormProps) {
               registry={registry.current}
               fieldSteps={fieldSteps.current}
               collected={collected ?? undefined}
+              schemaReady={collected !== undefined}
               resolve={resolve}
             />
           </ComponentsContext.Provider>
@@ -402,6 +414,8 @@ type InteractiveProps = {
   registry: Set<RegisteredField>;
   fieldSteps: Map<string, number>;
   collected: CollectedForm | undefined;
+  /** The browser has collected the schema, or given up trying. */
+  schemaReady: boolean;
   resolve: Resolve;
 };
 
@@ -423,6 +437,7 @@ function InteractiveForm({
   registry,
   fieldSteps,
   collected,
+  schemaReady,
   resolve,
 }: InteractiveProps) {
   const multiStep = parts.steps.length > 0;
@@ -542,31 +557,59 @@ function InteractiveForm({
   const formId = runtime.formId;
   const draftMs = runtime.preview || !formId ? null : draftLifetime(config?.drafts);
   const [restored, setRestored] = useState(false);
-  const restoredAt = useRef<number | null>(null);
+  // A draft left past the first step waits on the respondent's "Continue".
+  const [resumeStep, setResumeStep] = useState<number | null>(null);
+  const resumePending = useRef<number | null>(null);
+  const version = collected ? draftVersion(collected.schema) : undefined;
 
-  // Drafts: restore after mount (localStorage doesn't exist while rendering on a
-  // server), then save every change until the form is sent. A form that stopped
-  // keeping drafts forgets the one it may have left behind.
+  // Drafts: forget the one a form that stopped keeping drafts may have left behind.
   useEffect(() => {
     if (runtime.preview || !formId) return;
     sweepDrafts();
     if (draftMs === null) clearDraft(formId);
   }, [draftMs, formId, runtime.preview]);
 
+  // Restore once the schema is in (it tells whether the form changed since), then
+  // save every change until the form is sent. A resume link wins over this
+  // browser's draft: opening one is asking for those answers.
   useEffect(() => {
-    if (draftMs === null || !formId) return;
-    const draft = readDraft(formId, draftMs);
-    if (draft && Object.keys(draft.values).length > 0) {
-      store.setState((s) => ({ values: { ...s.values, ...draft.values }, step: draft.step }));
-      restoredAt.current = draft.step;
-      setRestored(true);
+    if (draftMs === null || !formId || !schemaReady) return;
+    const href = window.location.href;
+    // A link's answers are only trusted once the schema can say which fit.
+    const fromLink = collected ? readResumeLink(href) : null;
+    const clean = withoutResume(href);
+    if (clean) window.history.replaceState(window.history.state, '', clean);
+    const draft = fromLink ?? readDraft(formId, draftMs);
+    const same = !version || draft?.version === undefined || draft.version === version;
+    const values =
+      draft && collected && (fromLink || !same)
+        ? keepAnswers(collected.schema, draft.values)
+        : (draft?.values ?? {});
+    const startStep = store.getState().step;
+    if (Object.keys(values).length > 0) {
+      const step = same ? (draft?.step ?? 0) : 0;
+      store.setState((s) => ({ values: { ...s.values, ...values } }));
+      if (step > startStep) {
+        resumePending.current = step;
+        setResumeStep(step);
+      } else {
+        setRestored(true);
+      }
+      if (fromLink) writeDraft(formId, { values: store.getState().values, step, version }, draftMs);
     }
     return store.subscribe(() => {
       const { values, step, status } = store.getState();
-      if (status === 'success') clearDraft(formId);
-      else writeDraft(formId, { values, step }, draftMs);
+      if (status === 'success') {
+        clearDraft(formId);
+        return;
+      }
+      if (resumePending.current !== null && step !== startStep) {
+        resumePending.current = null;
+        setResumeStep(null);
+      }
+      writeDraft(formId, { values, step: resumePending.current ?? step, version }, draftMs);
     });
-  }, [draftMs, formId, store]);
+  }, [collected, draftMs, formId, schemaReady, store, version]);
 
   const startOver = useCallback(() => {
     if (formId) clearDraft(formId);
@@ -585,7 +628,8 @@ function InteractiveForm({
     });
     setFurthest(0);
     setRestored(false);
-    restoredAt.current = null;
+    resumePending.current = null;
+    setResumeStep(null);
     requestFocus('step');
   }, [formId, props.defaultValues, registry, requestFocus, store]);
 
@@ -630,6 +674,33 @@ function InteractiveForm({
     },
     [requestFocus, store],
   );
+
+  const continueDraft = useCallback(() => {
+    const step = resumePending.current;
+    resumePending.current = null;
+    setResumeStep(null);
+    if (step !== null) goTo(step);
+  }, [goTo]);
+  const resumeAt =
+    resumeStep === null
+      ? -1
+      : visible.indexOf(
+          visible.includes(resumeStep)
+            ? resumeStep
+            : (visible.find((i) => i >= resumeStep) ?? visible[visible.length - 1] ?? 0),
+        );
+  const answered = useStoreSelector(store, (s) =>
+    Object.values(s.values).some((value) => isFilled(value)),
+  );
+  const offerLink = draftMs !== null && multiStep && !inspecting && answered;
+  const buildResumeLink = useCallback(() => {
+    const href = window.location.href;
+    return resumeLink(withoutResume(href) ?? href, {
+      values: store.getState().values,
+      step: current,
+      version,
+    });
+  }, [current, store, version]);
 
   const markInvalid = useCallback(
     (errors: ReadonlyMap<string, string>, checked: Iterable<string>) => {
@@ -1063,7 +1134,19 @@ function InteractiveForm({
       state={state}
       nav={nav}
       banner={
-        inForm && restored && current === restoredAt.current ? (
+        inForm && resumeAt > position ? (
+          <p className="of-banner of-banner-draft" role="status">
+            <span>{format(messages.draftResume, { step: resumeAt + 1 })}</span>
+            <span className="of-banner-actions">
+              <button type="button" className="of-banner-action" onClick={continueDraft}>
+                {messages.draftContinue}
+              </button>
+              <button type="button" className="of-banner-action" onClick={startOver}>
+                {messages.draftDiscard}
+              </button>
+            </span>
+          </p>
+        ) : inForm && restored && position === 0 ? (
           <p className="of-banner of-banner-draft" role="status">
             <span>{messages.draftRestored}</span>
             <button type="button" className="of-banner-action" onClick={startOver}>
@@ -1127,6 +1210,14 @@ function InteractiveForm({
                 submitting: verifying ? messages.verifying : messages.submitting,
               }}
             />
+            {offerLink && (
+              <ResumeLink
+                build={buildResumeLink}
+                step={current}
+                store={store}
+                messages={messages}
+              />
+            )}
           </>
         ) : null
       }
@@ -1181,6 +1272,69 @@ function InteractiveForm({
         </div>
       </InspectContext.Provider>
     </NavContext.Provider>
+  );
+}
+
+/** Copies a link that carries the answers so far, to finish on another device. */
+function ResumeLink({
+  build,
+  step,
+  store,
+  messages,
+}: {
+  build: () => string | null;
+  step: number;
+  store: FormStore;
+  messages: Messages;
+}) {
+  const [shown, setShown] = useState<{ copied: boolean; link: string | null } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step makes the link stale
+  useEffect(() => setShown(null), [step]);
+  // An answer changed since: the link shown or copied no longer holds it.
+  useEffect(() => {
+    if (!shown) return;
+    let values = store.getState().values;
+    return store.subscribe(() => {
+      if (store.getState().values === values) return;
+      values = store.getState().values;
+      setShown(null);
+    });
+  }, [shown, store]);
+  const copy = async () => {
+    const link = build();
+    if (!link) {
+      setShown({ copied: false, link: null });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setShown({ copied: true, link });
+    } catch {
+      setShown({ copied: false, link });
+    }
+  };
+  return (
+    <div className="of-resume">
+      <button type="button" className="of-resume-button" onClick={() => void copy()}>
+        {messages.resumeLink}
+      </button>
+      <div className="of-resume-status" role="status">
+        {shown?.copied && messages.resumeLinkCopied}
+        {shown && !shown.link && messages.resumeLinkTooLong}
+        {shown?.link && !shown.copied && (
+          <>
+            <span>{messages.resumeLinkManual}</span>
+            <input
+              className="of-input of-resume-input"
+              readOnly
+              value={shown.link}
+              aria-label={messages.resumeLink}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -148,8 +148,10 @@ For an event, `success.calendar` adds Google Calendar and `.ics` buttons; see
 [`defineForm`](/docs/reference/define-form#successcalendar).
 
 `drafts: true` keeps unfinished answers in the respondent's browser and restores
-them when they come back, with a notice and a **Start over** button that clears
-them. A draft lasts 7 days from its last change; `{ expires: '1d' }` changes the
+them when they come back, asking whether to continue from the step they reached
+or **Start over**. Multi-step forms also offer **Continue on another device**, a
+link that carries the answers to another browser
+([resume links](/docs/reference/define-form#resume-links)). A draft lasts 7 days from its last change; `{ expires: '1d' }` changes the
 duration. Drafts clear on submit, and when the form is closed, full or already
 answered. Studio's Preview doesn't keep them. They're off by default because on a
 shared computer the next person would see the previous person's answers.

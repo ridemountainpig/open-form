@@ -969,6 +969,57 @@
   cursor: pointer;
 }
 
+.of-banner-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+/* Copy a link that carries the answers so far, to finish on another device. */
+.of-resume {
+  display: grid;
+  justify-items: end;
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--of-muted);
+  text-align: end;
+}
+
+.of-resume-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.of-resume-button:hover {
+  color: var(--of-fg);
+}
+
+.of-resume-button:focus-visible {
+  outline: 2px solid var(--of-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.of-resume-status {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.of-resume-status:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+.of-resume-input {
+  font-size: 0.8125rem;
+}
+
 .of-banner-action:focus-visible {
   outline: 2px solid var(--of-primary);
   outline-offset: 2px;

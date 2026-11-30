@@ -279,7 +279,7 @@ defineForm({
   },
   success: { title: 'Thanks!', message: 'See you there.', redirect: 'https://…' },
   // event forms: success: { calendar: { start: '2026-11-15T19:00', end: '2026-11-15T21:00', location: '…' } } — see *Event forms*
-  drafts: true,                    // long forms: keep unfinished answers in the browser 7 days ({ expires: '1d' }); off by default for shared computers
+  drafts: true,                    // long forms: keep unfinished answers in the browser 7 days ({ expires: '1d' }); on return it asks to continue from the saved step, and multi-step forms offer a resume link for another device; off by default for shared computers
   published: false,                // take it offline: the link says "Form not found", Studio still previews it and keeps its responses. Unlike `closed`, which shows a closed screen
 });
 ```
