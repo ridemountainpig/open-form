@@ -415,7 +415,7 @@ Studio 的版面沿用 open-slide：左側 sidebar（Forms／Themes 與數量、
 - **production**：`PUT /api/forms/:id/overrides`（admin、same-origin）存進 `StorageAdapter.setFormOverrides`（SQLite `form_overrides`），立即生效、不需重新部署；`DELETE` 改回程式碼設定。
 - 只存與程式碼不同的 key（`scheduleEdit`：日期以新時區下的時間點比較，`timeZone` 與程式碼的時區不同才存），所以之後部署的程式碼變更在沒被覆寫的欄位仍會生效。`null` 表示清除程式碼的值。
 - handler 在所有讀 policy 的地方（狀態、送出、`maxResponses`、Studio 列表與設定、xlsx 匯出的時區）都先 `applyOverrides` 並用覆寫的 `timeZone`；client 與 server 共用 `src/schema/schedule.ts` 的驗證與合併。
-- 這是「form 的設定只來自 collector 與 `config`」唯一的例外，範圍刻意只限上述四個收件 key 加 `timeZone`；`uniqueBy` 等收到一半改了會讓既有資料不一致的設定，仍只能改程式碼。
+- 這是「form 的設定只來自 collector 與 `config`」唯一的例外，範圍刻意只限上述四個收件 key 加 `timeZone`、`published` 與 `turnstile`（Studio 的 Cloudflare Turnstile 開關：用 server 的 `OPEN_FORM_TURNSTILE_SITE_KEY` 打開 `protection.turnstile`，或關掉；secret 與 site key 都留在環境變數）；`uniqueBy` 等收到一半改了會讓既有資料不一致的設定，仍只能改程式碼。
 - 本機的 dev 與 `open-form start` 共用 `.open-form/open-form.db`，所以 dev Studio 也會顯示覆寫；在 dev 儲存會寫進程式碼並清掉覆寫，避免覆寫遮住剛寫入的值。
 
 ### Studio 資料夾、搜尋與偏好設定（v0.2.1）

@@ -324,6 +324,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for architecture details. Status: ✅ D
 ### Step 1 — CAPTCHA 🚧
 
 - ✅ Cloudflare Turnstile (`protection.turnstile`): verified on the server, out of sight until Cloudflare asks the respondent to tick a box, which opens in a dialog
+- ✅ Studio switch: turn Turnstile on or off per form from Settings, with the site key from `OPEN_FORM_TURNSTILE_SITE_KEY`
 - ⬜ hCaptcha (optional)
 
 ### Step 2 — Analytics ⬜
@@ -361,6 +362,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for architecture details. Status: ✅ D
 ## Later
 
 - ⬜ Respondent sign-in (Clerk / Auth.js / Supabase) — only for "require sign-in before filling in the form"; for Studio sign-in, see v0.3 Step 5
+- ✅ Prefill answers from the link (`config.prefill`): an allowlist of fields, read from the `#` fragment first and removed from the address bar; the first step toward personalized invite links
 - ✅ `@open-form-build/cli` (`npx @open-form-build/cli init`)
 - ✅ `create-open-form` (`npm create open-form@latest`)
 

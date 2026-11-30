@@ -324,6 +324,7 @@
 ### Step 1 — CAPTCHA 🚧
 
 - ✅ Cloudflare Turnstile（`protection.turnstile`）：由 server 驗證；平常看不到，Cloudflare 要求勾選時才以 dialog 開啟
+- ✅ Studio 開關：在 Settings 為每份表單開關 Turnstile，site key 取自 `OPEN_FORM_TURNSTILE_SITE_KEY`
 - ⬜ hCaptcha（選用）
 
 ### Step 2 — Analytics ⬜
@@ -361,6 +362,7 @@
 ## Later
 
 - ⬜ 填寫者登入（Clerk / Auth.js / Supabase）——只負責「填表前是否要求登入」；Studio 登入見 v0.3 Step 5
+- ✅ 從連結預填答案（`config.prefill`）：只讀白名單內的欄位，優先讀 `#` fragment，讀完就從網址列移除；個人化邀請連結的第一步
 - ✅ `@open-form-build/cli`（`npx @open-form-build/cli init`）
 - ✅ `create-open-form`（`npm create open-form@latest`）
 

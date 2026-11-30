@@ -60,11 +60,11 @@ That file is a responsive multi-step form with progress, validation on both clie
 
 ## What you get
 
-- **Runtime**: state, validation, multi-step pages, conditional logic, drafts, translations, focus management, loading, success and closed states.
+- **Runtime**: state, validation, multi-step pages, conditional logic, drafts, links that prefill answers, translations, focus management, loading, success and closed states.
 - **Fields**: text, email, URL, phone, number, date, choices, checkboxes, ratings, `<Matrix>` grids and international phone numbers; your own fields with `useField`.
 - **Backend**: `POST /api/forms/:id/submissions` with server validation, honeypot, signed timing token, rate limits, optional Cloudflare Turnstile, submission windows, response limits, uniqueness and signed webhooks.
 - **Storage**: `node:sqlite` with nothing to set up, or [Postgres](https://open-form.build/docs/deploy/postgres) with one connection string.
-- **Studio**: a live preview with Edit mode and comments your agent applies, a responses table with Excel / CSV / JSON export, and schedule, response-limit and Published settings that apply without a redeploy.
+- **Studio**: a live preview with Edit mode and comments your agent applies, a responses table with Excel / CSV / JSON export, and schedule, response-limit, Published and Cloudflare Turnstile settings that apply without a redeploy.
 - **Themes**: each form gets its own look in `forms/<id>/theme/`; Studio previews the reference themes and **Adjust** fine-tunes colors, fonts and shape.
 - **Agent skills**: `create-form`, `create-theme`, `form-authoring`, `current-form` and `apply-comments`, synced into `.agents/skills/`.
 
@@ -115,6 +115,7 @@ Every command except `init` loads `.env` from the current folder when there is o
 | `OPEN_FORM_SECRET` | Signs timing tokens and Studio sessions; set it on serverless hosts, which can't write the generated `secret` file |
 | `OPEN_FORM_WEBHOOK_SECRET` | Signs webhook deliveries |
 | `OPEN_FORM_TURNSTILE_SECRET` | Verifies Cloudflare Turnstile tokens for forms with `protection.turnstile` |
+| `OPEN_FORM_TURNSTILE_SITE_KEY` | The Turnstile site key for `turnstile: true` and Studio's Turnstile switch |
 | `OPEN_FORM_TRUST_PROXY` | Number of reverse proxies in front of the server (usually `1`) |
 
 All of them, with defaults: [Production](https://open-form.build/docs/deploy/production#environment-variables).
