@@ -1,5 +1,20 @@
 # @open-form-build/core
 
+## 0.5.0
+
+### Minor Changes
+
+- 38101ee: `FocusLayout` works from the keyboard throughout: Enter moves on from anywhere on a step, Shift + Enter goes back (outside a textarea), a step that opens with a text field puts the cursor in it on desktop, and Tab reaches Next before Back.
+- 93e2b27: Forms can open with answers filled in from the link: list the fields in `prefill` and share `/f/<id>#name=Ada&email=ada%40example.com`. A restored draft wins over the link for the fields it holds, and the answers leave the address bar once read.
+- 052aeb1: Studio's Settings can switch Cloudflare Turnstile on or off per form once the server has `OPEN_FORM_TURNSTILE_SITE_KEY` and `OPEN_FORM_TURNSTILE_SECRET`, and `protection.turnstile: true` takes its site key from `OPEN_FORM_TURNSTILE_SITE_KEY`.
+- 38101ee: `protection.turnstile: { siteKey }` adds a Cloudflare Turnstile check on submit, verified on the server with `OPEN_FORM_TURNSTILE_SECRET`. It runs out of sight and opens in a dialog only when Cloudflare asks the respondent to tick a box. Every submission attempt, valid or not, now counts against a cap of five times `rateLimit.max`.
+
+### Patch Changes
+
+- 2472f12: Studio's theme previews show a neutral sample form (field types as labels) instead of a made-up workshop signup.
+- 782959f: Rewrite the npm READMEs: quick start, what you get, every CLI command and `init` flag, the environment variables, and links to each deploy guide.
+- 8384a20: The README lists link prefill, the Studio Turnstile switch and `OPEN_FORM_TURNSTILE_SITE_KEY`.
+
 ## 0.4.0
 
 ### Minor Changes
