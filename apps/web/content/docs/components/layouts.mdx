@@ -133,9 +133,10 @@ A `Layout` receives ready-made regions (`LayoutUIProps`) and arranges them:
 ```tsx
 import type { LayoutUIProps } from '@open-form-build/core';
 
-function Centered({ state, header, progress, content, alert, actions }: LayoutUIProps) {
+function Centered({ state, banner, header, progress, content, alert, actions }: LayoutUIProps) {
   return (
     <div className="my-shell" data-state={state}>
+      {banner}
       {state === 'form' && header}
       {progress}
       {content}

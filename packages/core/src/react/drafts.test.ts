@@ -163,7 +163,7 @@ describe('resume links', () => {
   const draft = { values: { name: '林小美 🎉', topics: ['ai'] }, step: 1, version: 'v1' };
 
   it('carry the draft in the fragment, unicode included, and keep the query', () => {
-    const link = resumeLink('https://x.test/f/rsvp?lang=ja', draft);
+    const link = resumeLink('https://x.test/f/rsvp?lang=ja', draft) ?? '';
     const url = new URL(link);
     expect(url.search).toBe('?lang=ja');
     expect(url.hash).toMatch(/^#of-resume=[\w-]+$/);
@@ -171,9 +171,14 @@ describe('resume links', () => {
   });
 
   it('come out of the address bar once read', () => {
-    const link = resumeLink('https://x.test/f/rsvp?lang=ja', draft);
+    const link = resumeLink('https://x.test/f/rsvp?lang=ja', draft) ?? '';
     expect(withoutResume(link)).toBe('https://x.test/f/rsvp?lang=ja');
     expect(withoutResume('https://x.test/f/rsvp#top')).toBeNull();
+  });
+
+  it('are not made when the answers would not fit', () => {
+    const long = { values: { story: 'x'.repeat(160_000) }, step: 0 };
+    expect(resumeLink('https://x.test/f/rsvp', long)).toBeNull();
   });
 
   it('ignore a broken or oversized link', () => {

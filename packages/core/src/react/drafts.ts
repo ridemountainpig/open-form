@@ -96,7 +96,8 @@ export function keepAnswers(schema: FormSchema, values: FormValues): FormValues 
 // browsers never send it to a server, and the form takes it out of the address
 // bar once read. It's only as private as the place it's pasted.
 const RESUME_PARAM = 'of-resume';
-const MAX_RESUME_LENGTH = 200_000;
+/** The longest `#of-resume=` value a form reads; longer links aren't offered. */
+export const MAX_RESUME_LENGTH = 200_000;
 
 function toBase64Url(text: string): string {
   let binary = '';
@@ -109,10 +110,12 @@ function fromBase64Url(encoded: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, (ch) => ch.charCodeAt(0)));
 }
 
-/** This page's address with the draft in its fragment. */
-export function resumeLink(href: string, draft: Draft): string {
+/** This page's address with the draft in its fragment, or null when the draft is too long for one. */
+export function resumeLink(href: string, draft: Draft): string | null {
+  const encoded = toBase64Url(JSON.stringify(draft));
+  if (encoded.length > MAX_RESUME_LENGTH) return null;
   const url = new URL(href);
-  url.hash = `${RESUME_PARAM}=${toBase64Url(JSON.stringify(draft))}`;
+  url.hash = `${RESUME_PARAM}=${encoded}`;
   return url.href;
 }
 

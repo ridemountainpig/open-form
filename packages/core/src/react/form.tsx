@@ -575,7 +575,8 @@ function InteractiveForm({
   useEffect(() => {
     if (draftMs === null || !formId || !schemaReady) return;
     const href = window.location.href;
-    const fromLink = readResumeLink(href);
+    // A link's answers are only trusted once the schema can say which fit.
+    const fromLink = collected ? readResumeLink(href) : null;
     const clean = withoutResume(href);
     if (clean) window.history.replaceState(window.history.state, '', clean);
     const draft = fromLink ?? readDraft(formId, draftMs);
@@ -1209,7 +1210,14 @@ function InteractiveForm({
                 submitting: verifying ? messages.verifying : messages.submitting,
               }}
             />
-            {offerLink && <ResumeLink build={buildResumeLink} store={store} messages={messages} />}
+            {offerLink && (
+              <ResumeLink
+                build={buildResumeLink}
+                step={current}
+                store={store}
+                messages={messages}
+              />
+            )}
           </>
         ) : null
       }
@@ -1270,14 +1278,18 @@ function InteractiveForm({
 /** Copies a link that carries the answers so far, to finish on another device. */
 function ResumeLink({
   build,
+  step,
   store,
   messages,
 }: {
-  build: () => string;
+  build: () => string | null;
+  step: number;
   store: FormStore;
   messages: Messages;
 }) {
-  const [shown, setShown] = useState<{ copied: boolean; link: string } | null>(null);
+  const [shown, setShown] = useState<{ copied: boolean; link: string | null } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step makes the link stale
+  useEffect(() => setShown(null), [step]);
   // An answer changed since: the link shown or copied no longer holds it.
   useEffect(() => {
     if (!shown) return;
@@ -1290,6 +1302,10 @@ function ResumeLink({
   }, [shown, store]);
   const copy = async () => {
     const link = build();
+    if (!link) {
+      setShown({ copied: false, link: null });
+      return;
+    }
     try {
       await navigator.clipboard.writeText(link);
       setShown({ copied: true, link });
@@ -1304,7 +1320,8 @@ function ResumeLink({
       </button>
       <div className="of-resume-status" role="status">
         {shown?.copied && messages.resumeLinkCopied}
-        {shown && !shown.copied && (
+        {shown && !shown.link && messages.resumeLinkTooLong}
+        {shown?.link && !shown.copied && (
           <>
             <span>{messages.resumeLinkManual}</span>
             <input
