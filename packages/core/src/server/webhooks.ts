@@ -9,7 +9,10 @@ export type WebhookEvent = {
   timestamp: string;
   data: {
     form: { id: string; title?: string };
-    submission: Pick<StoredSubmission, 'id' | 'number' | 'createdAt' | 'locale' | 'data'>;
+    submission: Pick<
+      StoredSubmission,
+      'id' | 'number' | 'createdAt' | 'locale' | 'source' | 'data'
+    >;
   };
 };
 

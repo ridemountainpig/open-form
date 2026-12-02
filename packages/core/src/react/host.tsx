@@ -24,6 +24,8 @@ export type FormHostProps = {
    * from your own page's URL (`readLinkPrefill`) or a signed-in user.
    */
   prefill?: FormValues;
+  /** The channel this page was opened from, saved with the response: e.g. `readLinkSource(location.search)`. */
+  source?: string | null;
   className?: string;
 };
 
@@ -43,6 +45,7 @@ export function FormHost({
   api = '/api',
   locale,
   prefill,
+  source,
   className,
 }: FormHostProps) {
   const [info, setInfo] = useState<Info | null>(null);
@@ -78,8 +81,9 @@ export function FormHost({
       token: info?.token,
       turnstile: info?.turnstile,
       prefill,
+      source,
     }),
-    [base, config, id, info, locale, prefill, theme, themeId],
+    [base, config, id, info, locale, prefill, source, theme, themeId],
   );
 
   const host = ['of-host', className].filter(Boolean).join(' ');

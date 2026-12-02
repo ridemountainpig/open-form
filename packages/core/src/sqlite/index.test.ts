@@ -74,6 +74,7 @@ describe('sqlite storage on disk', () => {
     const { DatabaseSync } = await import('node:sqlite');
     const db = new DatabaseSync(file);
     db.exec(`DROP TABLE form_counters; DROP TABLE revoked_sessions;
+             ALTER TABLE submissions DROP COLUMN source;
              UPDATE meta SET value = '3' WHERE key = 'schema_version';`);
     db.close();
 

@@ -1,3 +1,4 @@
+export { readLinkSource } from '../schema/index.ts';
 export type { AddToCalendarProps } from './calendar.tsx';
 export { AddToCalendar } from './calendar.tsx';
 export type {

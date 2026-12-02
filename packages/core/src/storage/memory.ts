@@ -77,6 +77,7 @@ export function createMemoryStorage(): StorageAdapter {
         data: input.data,
         visitorHash: input.visitorHash ?? null,
         locale: input.locale ?? null,
+        source: input.source ?? null,
         uniqueKey: input.uniqueKey ?? null,
         createdAt: new Date().toISOString(),
       };

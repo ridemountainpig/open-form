@@ -176,12 +176,18 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
         data,
         visitorHash: 'visitor',
         locale: 'zh-TW',
+        source: 'poster-1f',
       });
       if (!created.ok) throw new Error('not created');
       const stored = await storage.getSubmission('f', created.submission.id);
       expect(stored).toEqual(created.submission);
       expect(Object.keys(stored?.data ?? {})).toEqual(Object.keys(data));
-      expect(stored).toMatchObject({ number: 1, visitorHash: 'visitor', locale: 'zh-TW' });
+      expect(stored).toMatchObject({
+        number: 1,
+        visitorHash: 'visitor',
+        locale: 'zh-TW',
+        source: 'poster-1f',
+      });
       expect(await storage.getSubmission('other', created.submission.id)).toBeNull();
       await storage.close();
     });
@@ -268,6 +274,7 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
         data: { email: 'amy@example.com', b: 2, a: 1 },
         uniqueKey: 'email:amy@example.com',
         locale: 'zh-TW',
+        source: 'ig-story',
       });
       const dropped = await submit(source, { email: 'ben@example.com' });
       await source.deleteSubmission('f', dropped.id);

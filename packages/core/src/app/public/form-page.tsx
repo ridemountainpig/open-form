@@ -14,6 +14,7 @@ import {
   LOCALES,
   type Locale,
   pickLocale,
+  readLinkSource,
   sourceLocale,
   translate,
 } from '../../schema/index.ts';
@@ -108,6 +109,7 @@ export function PublicFormPage() {
     () => (prefillFields ? readLinkPrefill(prefillFields, link.search, link.hash) : undefined),
     [link, prefillFields],
   );
+  const source = useMemo(() => readLinkSource(link.search, link.hash), [link]);
   useEffect(() => {
     if (!prefillFields || preview) return;
     const clean = withoutPrefill(window.location.href, prefillFields);
@@ -285,6 +287,7 @@ export function PublicFormPage() {
       onSubmitted,
       redirect,
       prefill,
+      source,
     }),
     [
       formId,
@@ -301,6 +304,7 @@ export function PublicFormPage() {
       onSubmitted,
       redirect,
       prefill,
+      source,
     ],
   );
 

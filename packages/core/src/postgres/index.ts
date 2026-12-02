@@ -92,6 +92,7 @@ const MIGRATIONS: Array<(s: string) => string[]> = [
        expires_at BIGINT NOT NULL
      )`,
   ],
+  (s) => [`ALTER TABLE ${s}.submissions ADD COLUMN source TEXT`],
 ];
 
 const LOCAL_HOSTS = new Set(['', 'localhost', '127.0.0.1', '[::1]', '::1']);
@@ -195,6 +196,7 @@ function toSubmission(row: Record<string, unknown>): StoredSubmission {
     data: json<FormValues>(row.data),
     visitorHash: (row.visitor_hash as string | null) ?? null,
     locale: (row.locale as string | null) ?? null,
+    source: (row.source as string | null) ?? null,
     createdAt: row.created_at as string,
   };
 }
@@ -369,12 +371,13 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             data: input.data,
             visitorHash: input.visitorHash ?? null,
             locale: input.locale ?? null,
+            source: input.source ?? null,
             createdAt: now,
           };
           await tx.query(
             `INSERT INTO ${t('submissions')}
-               (id, form_id, number, form_version_id, data, visitor_hash, locale, unique_key, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+               (id, form_id, number, form_version_id, data, visitor_hash, locale, source, unique_key, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
             [
               submission.id,
               submission.formId,
@@ -383,6 +386,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
               JSON.stringify(submission.data),
               submission.visitorHash,
               submission.locale,
+              submission.source,
               input.uniqueKey ?? null,
               now,
             ],
@@ -633,6 +637,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             'data',
             'visitor_hash',
             'locale',
+            'source',
             'unique_key',
             'created_at',
             'updated_at',
@@ -645,6 +650,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             JSON.stringify(row.data),
             row.visitorHash,
             row.locale ?? null,
+            row.source ?? null,
             row.uniqueKey,
             row.createdAt,
             row.updatedAt,

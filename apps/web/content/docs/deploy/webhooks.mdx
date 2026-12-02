@@ -57,6 +57,7 @@ Each delivery is a JSON `submission.created` event:
       "number": 42,
       "createdAt": "2026-10-09T08:15:30.412Z",
       "locale": "en",
+      "source": "poster-1f",
       "data": { "name": "Ada Lovelace", "email": "ada@example.com", "role": "Engineer" }
     }
   }
@@ -65,6 +66,9 @@ Each delivery is a JSON `submission.created` event:
 
 `data` is keyed by field `name`, after the server dropped hidden and unknown
 fields. `number` is the response number shown in Studio; it's never reused.
+`source` is the channel the link named with
+[`?source=`](/docs/core-feature/submissions#where-responses-came-from), or
+`null`.
 
 ## Signing
 

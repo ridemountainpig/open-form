@@ -167,6 +167,21 @@ shared computer the next person would see the previous person's answers.
 link for the fields it holds. See
 [`defineForm`](/docs/reference/define-form#prefill).
 
+### Where responses came from
+
+Add `?source=` to a form's link to learn which channel brought each response:
+one link per poster, table card, story or group chat, such as
+`/f/meetup?source=poster-1f` and `/f/meetup?source=ig-story`. Every form takes
+it; there's nothing to configure. `utm_source` works too, for links already
+tagged for other analytics.
+
+The response keeps the source, and Studio shows it next to the response's
+date. Exports add a **Source** column once a response has one, and webhooks
+send it as `submission.source`. A source is letters, digits, `-`, `_` and `.`,
+starting with a letter or digit, up to 64 characters, stored in lowercase so `IG` and `ig` count as one; any
+other value is ignored and the response is still saved. Like everything in a
+link, anyone can change it, so read it as a channel, not as proof.
+
 ## Closed screens
 
 When a form isn't taking responses, respondents get a `Notice` screen instead of

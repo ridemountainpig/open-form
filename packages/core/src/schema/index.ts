@@ -113,6 +113,7 @@ export {
   scheduleEdit,
   scheduleOf,
 } from './schedule.ts';
+export { MAX_SOURCE_LENGTH, normalizeSource, readLinkSource } from './source.ts';
 export type { StandardSchemaIssue, StandardSchemaV1 } from './standard-schema.ts';
 export { isStandardSchema } from './standard-schema.ts';
 export type { Theme, ThemeColors } from './theme.ts';

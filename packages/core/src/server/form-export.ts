@@ -65,10 +65,15 @@ export async function exportFormResponses({
     items.some((item) => item.locale) &&
     Object.keys(definition?.config.translations ?? {}).length > 0;
 
+  const source = items.some((item) => item.source);
+
   const overrides = definition ? await storage.getFormOverrides(formId) : null;
   const timeZone = overriddenTimeZone(definition?.config, overrides, projectTimeZone);
   if (format === 'xlsx') {
-    return { body: await toXlsx(columns, items, { language, timeZone }), count: items.length };
+    return {
+      body: await toXlsx(columns, items, { language, source, timeZone }),
+      count: items.length,
+    };
   }
-  return { body: toCsv(columns, items, { language, timeZone }), count: items.length };
+  return { body: toCsv(columns, items, { language, source, timeZone }), count: items.length };
 }
