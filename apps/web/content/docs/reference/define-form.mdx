@@ -266,6 +266,8 @@ https://forms.example.com/f/meetup#name=Ada%20Lovelace&email=ada%40example.com
 
 `FormHost` takes the same answers as its `prefill` prop; read them from your own
 page with `readLinkPrefill(config.prefill ?? [], location.search, location.hash)`.
+Its `source` prop takes the link's channel the same way:
+`source={readLinkSource(location.search, location.hash)}`.
 
 ## Dates and time zones
 

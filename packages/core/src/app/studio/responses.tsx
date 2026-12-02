@@ -882,6 +882,9 @@ function ResponseDrawer({
                 {submission.locale && isLocale(submission.locale) && (
                   <span> · {LOCALE_NAMES[submission.locale]}</span>
                 )}
+                {submission.source && (
+                  <span> · {t('responses.source', { source: submission.source })}</span>
+                )}
                 {data?.version && <span className="font-mono"> · v{data.version}</span>}
               </p>
             )}

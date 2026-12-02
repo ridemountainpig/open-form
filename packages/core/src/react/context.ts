@@ -83,6 +83,8 @@ export type FormRuntime = {
   themeDraft?: Theme;
   /** Answers from the link (see `readLinkPrefill`); only the fields in `config.prefill` are used. */
   prefill?: FormValues;
+  /** The channel the link named (see `readLinkSource`), saved with the response. */
+  source?: string | null;
   /** Collect only: answers to render with, so text shown only for some answers is counted. */
   answers?: FormValues;
 };

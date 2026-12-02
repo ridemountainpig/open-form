@@ -24,6 +24,8 @@ export type StoredSubmission = {
   visitorHash: string | null;
   /** The language the respondent saw, for multilingual forms. */
   locale?: string | null;
+  /** The channel the link named (`?source=poster-1f`), normalized by `normalizeSource`. */
+  source?: string | null;
   createdAt: string;
 };
 
@@ -33,6 +35,7 @@ export type CreateSubmissionInput = {
   data: FormValues;
   visitorHash?: string | null;
   locale?: string | null;
+  source?: string | null;
   /** Enforced unique per form, e.g. `email:alex@example.com` or `device:<hash>`. */
   uniqueKey?: string | null;
 };

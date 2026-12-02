@@ -81,6 +81,7 @@ const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY,
      expires_at INTEGER NOT NULL
    );`,
+  'ALTER TABLE submissions ADD COLUMN source TEXT;',
 ];
 
 // node:sqlite still prints an ExperimentalWarning on Node 22. It is the whole
@@ -129,6 +130,7 @@ type SubmissionRow = {
   data: string;
   visitor_hash: string | null;
   locale: string | null;
+  source?: string | null;
   created_at: string;
 };
 
@@ -149,6 +151,7 @@ function toSubmission(row: SubmissionRow): StoredSubmission {
     data: JSON.parse(row.data) as FormValues,
     visitorHash: row.visitor_hash,
     locale: row.locale ?? null,
+    source: row.source ?? null,
     createdAt: row.created_at,
   };
 }
@@ -250,8 +253,8 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
     ),
     insert: db.prepare(
       `INSERT INTO submissions
-         (id, form_id, number, form_version_id, data, visitor_hash, locale, unique_key, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, form_id, number, form_version_id, data, visitor_hash, locale, source, unique_key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     get: db.prepare('SELECT * FROM submissions WHERE form_id = ? AND id = ?'),
     delete: db.prepare('DELETE FROM submissions WHERE form_id = ? AND id = ?'),
@@ -371,6 +374,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
           data: input.data,
           visitorHash: input.visitorHash ?? null,
           locale: input.locale ?? null,
+          source: input.source ?? null,
           createdAt: now,
         };
         stmt.insert.run(
@@ -381,6 +385,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
           JSON.stringify(submission.data),
           submission.visitorHash,
           submission.locale ?? null,
+          submission.source ?? null,
           input.uniqueKey ?? null,
           now,
           now,
@@ -562,6 +567,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
             JSON.stringify(row.data),
             row.visitorHash,
             row.locale ?? null,
+            row.source ?? null,
             row.uniqueKey,
             row.createdAt,
             row.updatedAt,

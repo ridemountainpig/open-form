@@ -136,13 +136,16 @@ it doesn't need a running server and writes the same file as Studio.
 | --- | --- |
 | Excel | Numbers as numbers, `<DateInput>` answers as dates, **Submitted at** as a date and time in the time zone named in its header, a bold frozen header row with filters. |
 | CSV | UTF-8 with a BOM so Excel opens accents and CJK correctly. Cells that a spreadsheet would run as formulas are escaped. |
-| JSON | One object per response: `id`, `number`, `submittedAt`, `locale` (when one was recorded) and `data`, keyed by field `name`. |
+| JSON | One object per response: `id`, `number`, `submittedAt`, `locale` and `source` (when one was recorded) and `data`, keyed by field `name`. |
 
 Every export lists responses oldest first. Tables start with `#` and
 **Submitted at**, then one column per field, headed by its label; fields that
 share a label are headed `label (name)`. When the form has translations and at
 least one response recorded its language, Excel and CSV add a **Language**
 column after **Submitted at**, naming each language (`English`, `繁體中文`).
+When a response came from a link with
+[`?source=`](/docs/core-feature/submissions#where-responses-came-from), a
+**Source** column follows.
 Both show **Submitted at** in the form's time zone, including one changed in
 Studio's Settings, and name it in the header (`Submitted at (Asia/Taipei)`); CSV
 writes it as `2026-10-30 17:00:00`. Checkboxes read **Yes** or **No**.

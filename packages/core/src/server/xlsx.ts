@@ -1,6 +1,12 @@
 import { DEFAULT_TIME_ZONE, wallClock } from '../schema/index.ts';
 import type { StoredSubmission } from '../storage/index.ts';
-import { type ExportColumn, formatCell, localeName } from './export.ts';
+import {
+  type ExportColumn,
+  type ExportMetaOptions,
+  formatCell,
+  localeName,
+  metaHeaders,
+} from './export.ts';
 
 export const XLSX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -18,11 +24,7 @@ const DATE = 3;
 
 type Cell = { value: string | number; style?: number; width?: number };
 
-export type XlsxOptions = {
-  language?: boolean;
-  /** IANA time zone the "Submitted at" column is shown in. Default UTC. */
-  timeZone?: string;
-};
+export type XlsxOptions = ExportMetaOptions;
 
 /** Responses as an Excel workbook: typed numbers and dates, bold frozen header, filters. */
 export async function toXlsx(
@@ -31,8 +33,7 @@ export async function toXlsx(
   opts: XlsxOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   const timeZone = opts.timeZone ?? DEFAULT_TIME_ZONE;
-  const meta = ['#', `Submitted at (${timeZone})`, ...(opts.language ? ['Language'] : [])];
-  const header = [...meta, ...columns.map((c) => c.header)].map(
+  const header = [...metaHeaders(opts, timeZone), ...columns.map((c) => c.header)].map(
     (value): Cell => ({ value, style: HEADER }),
   );
   const table: Array<Array<Cell | null>> = [header];
@@ -41,6 +42,7 @@ export async function toXlsx(
       { value: row.number },
       submittedAt(row.createdAt, timeZone),
       ...(opts.language ? [row.locale ? { value: localeName(row.locale) } : null] : []),
+      ...(opts.source ? [row.source ? { value: row.source } : null] : []),
       ...columns.map((c) => valueCell(row.data[c.key], c)),
     ]);
   }

@@ -74,6 +74,7 @@ Content-Type: application/json
 | --- | --- |
 | `data` | Answers keyed by field name. |
 | `locale` | The language shown. Used for error messages and stored with the response if the form offers it; otherwise the form's own language is stored. |
+| `source` | Optional channel the link named (`?source=`), stored with the response. Letters, digits, `-`, `_` and `.`, up to 64 characters; lowercased, and ignored when it's anything else. |
 | `token` | The timing token from the status route. Required unless `minimumCompletionTime` is `false`. |
 | `hp` | The honeypot input. Must be empty. |
 | `turnstile` | The Cloudflare Turnstile token, when the form uses `protection.turnstile`. |
@@ -151,7 +152,7 @@ on the submissions list, export only the responses they match.
   stored.
 - **xlsx**: the same columns with typed numbers and dates; `Submitted at` is
   shown in the form's time zone.
-- **json**: `[{ id, number, submittedAt, locale?, data }]`.
+- **json**: `[{ id, number, submittedAt, locale?, source?, data }]`.
 
 ## Overrides
 
