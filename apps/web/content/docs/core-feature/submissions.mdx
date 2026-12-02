@@ -178,7 +178,7 @@ tagged for other analytics.
 The response keeps the source, and Studio shows it next to the response's
 date. Exports add a **Source** column once a response has one, and webhooks
 send it as `submission.source`. A source is letters, digits, `-`, `_` and `.`,
-up to 64 characters, stored in lowercase so `IG` and `ig` count as one; any
+starting with a letter or digit, up to 64 characters, stored in lowercase so `IG` and `ig` count as one; any
 other value is ignored and the response is still saved. Like everything in a
 link, anyone can change it, so read it as a channel, not as proof.
 

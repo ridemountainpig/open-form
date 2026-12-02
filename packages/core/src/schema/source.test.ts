@@ -6,6 +6,7 @@ describe('normalizeSource', () => {
     expect(normalizeSource('  Poster-1F ')).toBe('poster-1f');
     expect(normalizeSource('line_group.2')).toBe('line_group.2');
     expect(normalizeSource('一樓海報')).toBe('一樓海報');
+    expect(normalizeSource('İstanbul')).toBe('i̇stanbul');
   });
 
   it('drops values that are not a channel name', () => {
@@ -13,6 +14,8 @@ describe('normalizeSource', () => {
       expect(normalizeSource(raw)).toBeNull();
     }
     expect(normalizeSource('a'.repeat(64))).toBe('a'.repeat(64));
+    expect(normalizeSource('𠀀'.repeat(64))).toBe('𠀀'.repeat(64));
+    expect(normalizeSource('𠀀'.repeat(65))).toBeNull();
   });
 });
 

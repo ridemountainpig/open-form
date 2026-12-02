@@ -1,7 +1,8 @@
 /** Longest `?source=` kept, so a link can't stuff a paragraph into every response. */
 export const MAX_SOURCE_LENGTH = 64;
 
-const SOURCE_RE = /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u;
+// Combining marks after the first character: lowercasing `İ` gives `i` and a dot above.
+const SOURCE_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*$/u;
 
 /**
  * Where a response came from (`?source=poster-1f`), as stored: trimmed and
@@ -11,7 +12,7 @@ const SOURCE_RE = /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u;
 export function normalizeSource(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const value = raw.trim().toLowerCase();
-  if (!value || value.length > MAX_SOURCE_LENGTH || !SOURCE_RE.test(value)) return null;
+  if (!value || [...value].length > MAX_SOURCE_LENGTH || !SOURCE_RE.test(value)) return null;
   return value;
 }
 
