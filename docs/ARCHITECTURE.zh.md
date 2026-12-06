@@ -286,7 +286,7 @@ POST /api/forms/:id/submissions
   ├─ storage.createSubmission(..., { maxResponses, uniqueKey })   ← 在 transaction 內原子檢查
   └─ webhooks           回應後非同步投遞 submission.created（waitUntil）
         │
-        └─ 201 { id, number }  /  400 too_fast|invalid_token|expired_token  /  409 duplicate
+        └─ 201 { id, number, ticket? }  /  400 too_fast|invalid_token|expired_token  /  409 duplicate
            410 closed|not_open|full  /  422 { errors }  /  429
 ```
 
@@ -314,6 +314,9 @@ POST   /api/forms/:id/submissions/delete { ids }    admin：一次刪多筆（1�
 PUT    /api/forms/:id/overrides                     admin：Studio 收件設定覆寫（見 §9）
 DELETE /api/forms/:id/overrides                     admin：改回程式碼設定
 GET    /api/forms/:id/export?format=csv|xlsx|json   admin
+GET    /api/forms/:id/check-ins                     admin: tickets forms only; total and checked-in counts
+POST   /api/forms/:id/check-ins { ticket } | { id } admin: check in once (HMAC-verified ticket, or a response picked by name); a repeat answers status 'already'
+DELETE /api/forms/:id/check-ins/:sid                admin: undo a check-in
 GET    /api/studio/session                          登入狀態（signedIn、可否登出、登入方式）
 POST   /api/studio/session    { password }          密碼 → session cookie（same-origin、每 IP（IPv6 為每 /64）10 次／10 分鐘）
 DELETE /api/studio/session                          登出
@@ -338,7 +341,7 @@ DELETE /api/studio/session                          登出
 ```sql
 form_versions    (id, form_id, version, schema JSON, created_at)            UNIQUE(form_id, version)
 submissions      (id, form_id, number, form_version_id, data JSON, visitor_hash,
-                  unique_key, created_at, updated_at, locale)                UNIQUE(form_id, unique_key)
+                  unique_key, created_at, updated_at, locale, checked_in_at) UNIQUE(form_id, unique_key)
 submission_files (id, submission_id, field_name, storage_key, filename,
                   mime_type, size, created_at)                               -- File Upload 階段才啟用
 rate_limits      (key_hash, window_start, count, expires_at)                 PRIMARY KEY(key_hash, window_start)
@@ -348,7 +351,7 @@ revoked_sessions (id, expires_at)                                            PRI
 meta             (key, value)                                                -- schema_version 等
 ```
 
-- Migration 依序執行，`meta.schema_version` 記錄已套用到哪一個：① 初始的 4 張表 ② `submissions.locale`（v0.3 多語系）③ `form_overrides`（Studio 收件設定覆寫）④ `form_counters`（回覆編號計數器）⑤ `revoked_sessions`（登出即撤銷 session）。
+- Migration 依序執行，`meta.schema_version` 記錄已套用到哪一個：① 初始的 4 張表 ② `submissions.locale`（v0.3 多語系）③ `form_overrides`（Studio 收件設定覆寫）④ `form_counters`（回覆編號計數器）⑤ `revoked_sessions`（登出即撤銷 session）⑥ `submissions.checked_in_at`（入場票報到；Postgres 的第 2 個 migration）。
 
 - 預設路徑 `.open-form/open-form.db`（可用 `storage.path` 或 `OPEN_FORM_DB` 覆寫），WAL mode。
 - 回覆是個資：`.open-form/` 目錄 `0700`、DB 與 `-wal`／`-shm` `0600`（DB 以 `0600` 建立，開啟時修正既有檔案），`secret` `0600`（讀取時也收緊）。
@@ -365,7 +368,8 @@ meta             (key, value)                                                -- 
 ### Postgres（`@open-form-build/core/postgres`）
 
 - 同樣的表，放在獨立 schema（預設 `open_form`，可用 `createPostgresStorage({ schema })` 改），不跟 app 在 `public` 的表混在一起。`data`、`schema` 與覆寫資料用 `json` 而非 `jsonb`：答案取回時欄位順序與表單送出時相同。時間跟 SQLite 一樣存 ISO-8601 `TEXT`，所有 adapter 回傳的 `createdAt` 字串一致。另加 `(form_id, number)` 唯一索引。
-- 目前只有一個 migration（整份現行 schema），記錄在 `open_form.meta`。server 先不加鎖讀 `schema_version`（serverless 熱啟動只多一個 query），落後時才在 migration transaction 內取 `pg_advisory_xact_lock`；同時冷啟動的其他實例會等待，之後發現已無事可做。只有 `pg_namespace` 沒有該 schema 時才建立，所以只擁有既有 schema 的 role 也能用。
+- 目前有兩個 migration（① v0.4 時的整份 schema ② `submissions.checked_in_at`），記錄在 `open_form.meta`。server 先不加鎖讀 `schema_version`（serverless 熱啟動只多一個 query），落後時才在 migration transaction 內取 `pg_advisory_xact_lock`；同時冷啟動的其他實例會等待，之後發現已無事可做。只有 `pg_namespace` 沒有該 schema 時才建立，所以只擁有既有 schema 的 role 也能用。
+- `checkIn` 先鎖住該筆回覆（`SELECT … FOR UPDATE`）再判斷，所以同一張票被掃兩次、或掃描與撤銷同時發生時，會依序處理。
 - `createSubmission` 在一個 transaction 內：upsert 該表單的 `form_counters` 列並 `SELECT … FOR UPDATE`，再檢查 `maxResponses` 與 unique key、遞增計數器、插入。這個 row lock 讓同一表單的回覆跨 process 依序寫入，READ COMMITTED 下後續語句看得到前一筆。partial unique index 的 `23505` 仍轉成 `duplicate`。編號只來自計數器，沒有舊資料需要用 `MAX(number)` 墊底。
 - 搜尋在 SQL 內：`jsonb_path_query(data::jsonb, 'strict $.**')` 只取字串與數字，跳脫萬用字元後 `ILIKE`。沒有篩選或欄位排序時，`COUNT`／`ORDER BY number`／`LIMIT`／`OFFSET` 都在 SQL；有的話，adapter 讀出該表單符合搜尋的列，交給 `pageSubmissions`（`storage/list.ts`，與 memory adapter 共用）跑 `responseFilterTest`／`responseSortKey`——Postgres 不能呼叫 JavaScript，把 26 個含時區的運算子翻成 SQL 會讓 adapter 之間結果不一致。常用運算子下推到 SQL 是之後的優化，由共用的合約測試把關。
 - 連線：`pg` 的 `Pool`（只用 unnamed statement，PgBouncer／Supabase transaction pooling 可用），掛 `error` listener，閒置連線斷掉不會讓 server 崩潰。遠端主機沒寫 `sslmode` 時補上 `sslmode=verify-full`；遠端 `sslmode=disable` 會印警告。連線字串只透過 `redactUrl` 顯示（密碼與類似 `password=` 的 query 參數換成 `***`）。

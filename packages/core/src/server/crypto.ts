@@ -1,3 +1,5 @@
+import { parseTicket } from '../schema/index.ts';
+
 const encoder = new TextEncoder();
 
 function base64url(bytes: Uint8Array): string {
@@ -65,4 +67,25 @@ export async function checkTimingToken(
   if (now - issuedAt < minimumMs) return 'too-fast';
   if (now - issuedAt > TOKEN_MAX_AGE_MS) return 'expired';
   return 'ok';
+}
+
+const TICKET_SIGNATURE_LENGTH = 22;
+
+/** An entry ticket: the response id and 128 bits of its HMAC, so ids alone can't be turned into tickets. */
+export async function issueTicket(signer: Signer, formId: string, id: string): Promise<string> {
+  const signature = await signer.sign(`ticket:${formId}:${id}`);
+  return `${id}.${signature.slice(0, TICKET_SIGNATURE_LENGTH)}`;
+}
+
+/** The response id a ticket (or a check-in link holding one) was issued for, if it was issued for this form. */
+export async function verifyTicket(
+  signer: Signer,
+  formId: string,
+  text: unknown,
+): Promise<string | null> {
+  const ticket = typeof text === 'string' && text.length <= 2048 ? parseTicket(text) : null;
+  if (!ticket) return null;
+  const signature = await signer.sign(`ticket:${formId}:${ticket.id}`);
+  const expected = signature.slice(0, TICKET_SIGNATURE_LENGTH);
+  return constantTimeEqual(expected, ticket.signature) ? ticket.id : null;
 }

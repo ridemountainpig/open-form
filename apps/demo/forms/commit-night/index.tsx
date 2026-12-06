@@ -20,6 +20,7 @@ export const config = defineForm({
   description: 'Four talks, one long table, pizza.',
   drafts: true,
   prefill: ['name', 'email', 'handle'],
+  tickets: true,
   submissions: {
     maxResponses: 100,
     uniqueBy: 'email',
@@ -53,7 +54,7 @@ export default function CommitNightRegistration() {
     >
       <Page title="about you">
         <Text name="name" label="Your name" required autoComplete="name" />
-        <Email name="email" label="Email" description="The ticket goes here." required />
+        <Email name="email" label="Email" description="Updates about the night go here." required />
         <Text name="handle" label="GitHub handle" placeholder="@" />
       </Page>
       <Page title="background">
@@ -127,7 +128,7 @@ export default function CommitNightRegistration() {
       <Submit>register</Submit>
       <Success title="201 Created">
         <p className="of-description">
-          Your seat is saved and the ticket is in your inbox. Doors at 19:00, talks from 19:30.
+          Your seat is saved. Show this ticket at the door: doors at 19:00, talks from 19:30.
         </p>
       </Success>
     </Form>

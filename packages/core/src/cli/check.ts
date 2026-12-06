@@ -14,6 +14,8 @@ import {
   isWallClockDate,
   type OpenFormConfig,
   resolveProtection,
+  ticketConfigProblem,
+  ticketNameField,
   translationCoverage,
 } from '../schema/index.ts';
 import type { FormDefinition } from '../server/index.ts';
@@ -109,6 +111,7 @@ export async function checkForms(userCwd: string, only?: string): Promise<CheckR
             ...deadFontWarnings(path.join(paths.formsRoot, id), userCwd),
             ...policyWarnings(definition.config, config),
             ...uniqueWarnings(definition),
+            ...ticketWarnings(definition),
             ...turnstileWarnings(definition.config, config),
             ...(theme && shownTheme && entry && !applied
               ? [unappliedThemeWarning(shownTheme, path.relative(userCwd, entry.file))]
@@ -352,6 +355,31 @@ export function uniqueWarnings(definition: Pick<FormDefinition, 'schema' | 'conf
     ];
   }
   return [];
+}
+
+/** A ticket names its holder by a field; without one, the door sees only response numbers. */
+export function ticketWarnings(definition: Pick<FormDefinition, 'schema' | 'config'>): string[] {
+  const problem = ticketConfigProblem(definition.config, definition.schema);
+  if (problem) return [problem];
+  if (!definition.config.tickets) return [];
+  const warnings: string[] = [];
+  const holder = ticketNameField(definition.config, definition.schema);
+  const field = definition.schema.fields.find((f) => f.name === holder);
+  if (!field) {
+    warnings.push(
+      "tickets: no text field is named like a name, so tickets and check-in show only response numbers. Set tickets: { name: '<field>' }.",
+    );
+  } else if (!field.required || field.when.length > 0) {
+    warnings.push(
+      `tickets: '${field.name}' names the holder but can be left blank or hidden, so some tickets would show no name. Make it required and always shown.`,
+    );
+  }
+  if (definition.config.success?.redirect) {
+    warnings.push(
+      'tickets: success.redirect is ignored for ticketed responses, so people stay on the thank-you screen to save their ticket.',
+    );
+  }
+  return warnings;
 }
 
 /** Without its secret the server refuses every response, so say so before deploying. */

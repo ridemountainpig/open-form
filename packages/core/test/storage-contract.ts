@@ -57,6 +57,34 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
       await storage.close();
     });
 
+    it('checks a response in once, even when its ticket is scanned twice at once', async () => {
+      const storage = await open();
+      const amy = await submit(storage, { name: 'Amy' });
+      await submit(storage, { name: 'Ben' });
+      await submit(storage, { name: 'Cleo' }, 'other');
+
+      const scans = await Promise.all([
+        storage.checkIn('f', amy.id, '2026-12-06T10:00:00.000Z'),
+        storage.checkIn('f', amy.id, '2026-12-06T10:00:01.000Z'),
+      ]);
+      expect(scans.map((scan) => scan?.status).sort()).toEqual(['already', 'checked-in']);
+      const winner = scans.find((scan) => scan?.status === 'checked-in')?.submission.checkedInAt;
+      expect(winner).toMatch(/^2026-12-06T10:00:0[01]\.000Z$/);
+      expect(scans.map((scan) => scan?.submission.checkedInAt)).toEqual([winner, winner]);
+      expect(scans[0]?.submission.data).toEqual({ name: 'Amy' });
+      expect(await storage.countCheckIns('f')).toBe(1);
+      expect(await storage.countCheckIns('other')).toBe(0);
+      expect((await storage.getSubmission('f', amy.id))?.checkedInAt).toBe(winner);
+      expect(await storage.checkIn('other', amy.id)).toBeNull();
+      expect(await storage.checkIn('f', 'missing')).toBeNull();
+
+      expect(await storage.undoCheckIn('f', amy.id)).toBe(true);
+      expect(await storage.undoCheckIn('f', amy.id)).toBe(false);
+      expect(await storage.countCheckIns('f')).toBe(0);
+      expect((await storage.getSubmission('f', amy.id))?.checkedInAt).toBeUndefined();
+      await storage.close();
+    });
+
     it('searches the answers, not the field names', async () => {
       const storage = await open();
       await submit(storage, { name: 'Amy', email: 'amy@example.com', topics: ['Design', 'AI'] });
@@ -262,7 +290,7 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
     it('copies everything worth keeping into an empty store', async () => {
       const source = await open();
       const version = await source.ensureFormVersion('f', 'v1', { id: 'f', pages: [], fields: [] });
-      await source.createSubmission({
+      const amy = await source.createSubmission({
         formId: 'f',
         formVersionId: version.id,
         data: { email: 'amy@example.com', b: 2, a: 1 },
@@ -270,6 +298,8 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
         locale: 'zh-TW',
       });
       const dropped = await submit(source, { email: 'ben@example.com' });
+      if (!amy.ok) throw new Error('not created');
+      await source.checkIn('f', amy.submission.id, '2026-12-06T10:00:00.000Z');
       await source.deleteSubmission('f', dropped.id);
       await submit(source, { name: 'Cleo' }, 'other');
       await source.setFormOverrides('f', { submissions: { closed: true } });
@@ -292,6 +322,7 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
       }
       const [copied] = (await target.listSubmissions('f')).items;
       expect(Object.keys(copied?.data ?? {})).toEqual(['email', 'b', 'a']);
+      expect(copied?.checkedInAt).toBe('2026-12-06T10:00:00.000Z');
       expect(await target.getFormVersion(copied?.formVersionId ?? '')).toMatchObject({
         formId: 'f',
         version: 'v1',

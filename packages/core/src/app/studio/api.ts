@@ -55,6 +55,8 @@ export type SchemaInfo = {
   /** The server has a Turnstile secret and a site key (its own or the form's), so Studio can turn the check on. */
   turnstileKeys: boolean;
   responses: number;
+  /** Set when the form gives entry tickets: who they name, and how many have checked in. */
+  tickets?: { name: string | null; checkedIn: number } | null;
   embed?: { origins: string[] };
   /** Origins only: a webhook URL's path may be a secret. */
   webhooks?: Array<{ origin: string; signed: boolean }>;
@@ -68,6 +70,7 @@ export type Submission = {
   data: FormValues;
   locale?: string | null;
   createdAt: string;
+  checkedInAt?: string;
 };
 
 export type Column = { key: string; header: string; type?: FieldType };
@@ -286,6 +289,39 @@ export function deleteForm(formId: string) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ confirm: formId }),
   });
+}
+
+export type Attendance = { total: number; checkedIn: number };
+
+export type CheckInSummary = Attendance & { title: string; name: string | null };
+
+export type Attendee = {
+  id: string;
+  number: number;
+  name: string | null;
+  createdAt: string;
+  checkedInAt: string | null;
+};
+
+export type CheckInResult = Attendance & {
+  status: 'checked-in' | 'already';
+  attendee: Attendee;
+};
+
+/** `ticket` is what the camera read (the ticket or its link); `id` checks in from the list. */
+export function checkIn(formId: string, by: { ticket: string } | { id: string }) {
+  return request<CheckInResult>(`${formPath(formId)}/check-ins`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(by),
+  });
+}
+
+export function undoCheckIn(formId: string, submissionId: string) {
+  return request<Attendance & { ok: true }>(
+    `${formPath(formId)}/check-ins/${encodeURIComponent(submissionId)}`,
+    { method: 'DELETE' },
+  );
 }
 
 export function clearOverrides(formId: string) {

@@ -76,6 +76,7 @@ import { firstOnPage, revealField, scrollBehavior } from './reveal.ts';
 import { type FormParts, partitionForm, type StepEntry } from './steps.ts';
 import { createFormStore, type FormStore, useStoreSelector } from './store.ts';
 import type { FormTheme } from './theme.ts';
+import { EntryTicket } from './ticket.tsx';
 import { type TurnstileHandle, type TurnstileOutcome, TurnstileWidget } from './turnstile.tsx';
 import { visitorId } from './visitor.ts';
 
@@ -408,6 +409,9 @@ type InteractiveProps = {
 
 type SubmitResponse = {
   id?: string;
+  number?: number;
+  ticket?: string;
+  holder?: string;
   error?: string;
   message?: string;
   errors?: FieldErrors;
@@ -490,6 +494,7 @@ function InteractiveForm({
   );
   const step = useStoreSelector(store, (s) => s.step);
   const status = useStoreSelector(store, (s) => s.status);
+  const ticket = useStoreSelector(store, (s) => s.ticket);
   const formError = useStoreSelector(store, (s) => s.formError);
   const alertCount = useStoreSelector(store, (s) => s.alertCount);
 
@@ -809,10 +814,17 @@ function InteractiveForm({
       // The server checks answers before spending the token, so a 422 leaves it valid.
       if (!res.ok && turnstile && res.status !== 422) turnstileRef.current?.reset();
       if (res.ok) {
-        store.setState({ status: 'success', submissionId: body.id });
+        store.setState({
+          status: 'success',
+          submissionId: body.id,
+          ticket: body.ticket
+            ? { code: body.ticket, name: body.holder, number: body.number }
+            : undefined,
+        });
         runtime.onSubmitted?.({ id: body.id });
         const redirect = config?.success?.redirect;
-        if (redirect && !runtime.preview) {
+        // A ticket lives only on this screen: leaving would lose it.
+        if (redirect && !body.ticket && !runtime.preview) {
           (runtime.redirect ?? ((url: string) => window.location.assign(url)))(redirect);
         }
         return;
@@ -1061,6 +1073,7 @@ function InteractiveForm({
                 {successMessage ? tr(successMessage) : messages.successMessage}
               </p>
             ))}
+        {config?.tickets && <EntryTicket ticket={ticket} title={title} />}
         {config?.success?.calendar && <AddToCalendar {...config.success.calendar} />}
       </Success>
     );

@@ -97,6 +97,7 @@ export async function createViteConfig(opts: CreateViteConfigOptions): Promise<I
         'react-router-dom',
         'lucide-react',
         'sonner',
+        'jsqr',
       ],
       rolldownOptions: {
         plugins: [

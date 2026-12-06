@@ -251,7 +251,7 @@ To restyle what the runtime renders, use these classes, scoped to `[data-of-them
 | Turnstile dialog | `.of-turnstile` (a `<dialog>`, only on screen when Cloudflare asks the respondent to tick a box), `.of-turnstile-title` |
 | Progress | `.of-progress`, `.of-progress-label`, `.of-progress-track`, `.of-progress-bar` |
 | Layouts | default: `.of-form` (the card), `.of-aside` · `SplitLayout`: `.of-split-brand` (the panel; its background is `--of-primary`), `.of-split-main` · `StepperLayout`: `.of-stepper-rail` · `FocusLayout`: `.of-focus` |
-| End screens | `.of-success`, `.of-notice`, `.of-calendar` (`.of-calendar-label`, `.of-calendar-link`) |
+| End screens | `.of-success`, `.of-notice`, `.of-calendar` (`.of-calendar-label`, `.of-calendar-link`), `.of-ticket` (`.of-ticket-card`, `.of-ticket-qr`, `.of-ticket-save`) |
 
 Tokens to build on: `--of-bg` (page), `--of-surface` (card), `--of-fg`, `--of-muted`, `--of-primary`, `--of-primary-fg`, `--of-border`, `--of-control`, `--of-input`, `--of-error`, `--of-success`, `--of-radius`, `--of-button-radius`, `--of-gap`, `--of-width`, `--of-font`, `--of-heading-font`.
 
@@ -277,8 +277,9 @@ defineForm({
     rateLimit: { max: 10, window: '10m' },  // valid submissions per IP (IPv6 /64) per form; false to disable
     turnstile: true,                        // Cloudflare Turnstile on submit, out of sight unless it needs a click; off by default. The server needs OPEN_FORM_TURNSTILE_SITE_KEY and OPEN_FORM_TURNSTILE_SECRET ({ siteKey } puts the public key in code instead)
   },
-  success: { title: 'Thanks!', message: 'See you there.', redirect: 'https://…' },
+  success: { title: 'Thanks!', message: 'See you there.', redirect: 'https://…' },  // redirect: not with tickets, which need the thank-you screen
   // event forms: success: { calendar: { start: '2026-11-15T19:00', end: '2026-11-15T21:00', location: '…' } } — see *Event forms*
+  tickets: true,                   // in-person events checked in at the door: a QR ticket on the thank-you screen, scanned in Studio — see *Entry tickets*
   drafts: true,                    // long forms: keep unfinished answers in the browser 7 days ({ expires: '1d' }); off by default for shared computers
   prefill: ['name', 'email'],      // fields a link may fill in: /f/<id>#name=Ada&email=ada%40example.com (`#` keeps them out of server logs). Not trusted: never a price, discount or invite code. A restored draft wins per field
   published: false,                // take it offline: the link says "Form not found", Studio still previews it and keeps its responses. Unlike `closed`, which shows a closed screen
@@ -316,6 +317,22 @@ success: {
 - `title`, `location` and `description` are translated like other config text.
 - It shows after any `<Success>` children, so it works with a custom success screen. When the event depends on the answers (they picked a session or a date), leave `success.calendar` out and render `<AddToCalendar title start end location />` inside `<Success>`, built from `useFieldValue`.
 - Not for forms with no event: applications, waitlists, feedback, contact, a deadline ("apply by Oct 31" is not an event they attend).
+
+### Entry tickets (check-in at the door)
+
+When people sign up to attend in person (meetup, study group, market, workshop) and the user mentions the door, a guest list or check-in, set `tickets`: the thank-you screen shows a QR ticket with a **Save ticket** button, and organizers scan it at Studio's `/studio/<id>/check-in` (duplicates warn, arrived / not yet counts, check-in by name).
+
+```ts
+tickets: true,                 // names the holder by the first text field named like a name (name, fullName, 姓名)
+tickets: { name: 'fullName' }, // or pick the field: do this when the name field is called something else
+```
+
+- The ticket prints its holder's answer, so it needs a required, always-shown name field. `tickets: true` only picks a text field named like a name, never another text answer (an ID number); with none, set `tickets.name`. `check` warns when there's no holder field or it can be left blank.
+- Pair it with `submissions.maxResponses` for capacity and `uniqueBy: 'email'` with a required, always-shown `<Email>`: that's one ticket per email address (not per person; two addresses get two tickets).
+- No `success.redirect`: the ticket exists only on the thank-you screen, so a ticketed response stays there and the redirect is skipped (`check` warns).
+- Say in the success copy to save the ticket and show it at the door: the page won't show it again. Don't promise it by email; Open Form doesn't send mail.
+- It shows after any `<Success>` children and `success.calendar`. Style it with `.of-ticket` (`.of-ticket-card`, `.of-ticket-qr`, `.of-ticket-name`, `.of-ticket-save`); keep the QR black on white.
+- Not for online events, applications or anything without a door.
 
 ### Sending responses elsewhere (webhooks)
 

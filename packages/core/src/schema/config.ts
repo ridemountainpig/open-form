@@ -1,6 +1,7 @@
 import type { CalendarEvent } from './calendar.ts';
 import type { Translations } from './i18n.ts';
 import type { Locale } from './messages.ts';
+import type { TicketConfig } from './tickets.ts';
 import { DEFAULT_TIME_ZONE, policyInstant } from './time.ts';
 
 export type Duration = number | `${number}${'ms' | 's' | 'm' | 'h' | 'd'}`;
@@ -110,6 +111,12 @@ export type FormConfig = {
    * like any answer.
    */
   prefill?: string[];
+  /**
+   * An entry ticket: the thank-you screen shows a QR code the respondent saves,
+   * and organizers scan it at Studio's check-in page (`/studio/<id>/check-in`).
+   * `true` names the holder by the first text field; `{ name: 'fullName' }` picks one.
+   */
+  tickets?: boolean | TicketConfig;
 };
 
 export function defineForm(config: FormConfig): FormConfig {

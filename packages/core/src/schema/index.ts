@@ -80,6 +80,8 @@ export {
   phoneInCountries,
   splitPhone,
 } from './phone.ts';
+export type { QrCode } from './qr.ts';
+export { encodeQr, qrPath } from './qr.ts';
 export type {
   FilterableResponse,
   ResponseFilter,
@@ -130,6 +132,15 @@ export {
   THEME_COLOR_KEYS,
   THEME_TOKEN_KEYS,
 } from './theme-patch.ts';
+export type { TicketConfig } from './tickets.ts';
+export {
+  checkInUrl,
+  parseTicket,
+  ticketConfigProblem,
+  ticketHolder,
+  ticketNameField,
+  ticketsEnabled,
+} from './tickets.ts';
 export type { WallClock } from './time.ts';
 export {
   DEFAULT_TIME_ZONE,

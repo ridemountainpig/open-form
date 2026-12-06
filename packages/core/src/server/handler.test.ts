@@ -1398,3 +1398,93 @@ describe('turnstile', () => {
     }
   });
 });
+
+describe('tickets and check-in', () => {
+  const checkIn = (handle: OpenFormHandler, body: unknown, origin = ORIGIN) =>
+    handle(
+      new Request(`${ORIGIN}/api/forms/meetup/check-ins`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  it('gives no ticket and no check-in unless the form asks for tickets', async () => {
+    const handle = makeHandler();
+    const body = (await (await handle(post(alex))).json()) as Record<string, unknown>;
+    expect(body.ticket).toBeUndefined();
+    expect((await checkIn(handle, { id: body.id })).status).toBe(404);
+  });
+
+  it('checks a ticket in once, warns on the next scan and counts who came', async () => {
+    config = { title: 'Meetup', tickets: true };
+    const handle = makeHandler();
+    const { id, ticket } = (await (await handle(post(alex))).json()) as {
+      id: string;
+      ticket: string;
+    };
+    await handle(post({ ...alex, email: 'ben@example.com', name: 'Ben' }));
+    expect(ticket).toMatch(new RegExp(`^${id}\\.[\\w-]{22}$`));
+
+    const link = `${ORIGIN}/studio/meetup/check-in#ticket=${ticket}`;
+    const first = await checkIn(handle, { ticket: link });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({
+      status: 'checked-in',
+      attendee: { id, number: 1, name: 'Alex', checkedInAt: new Date(now).toISOString() },
+      total: 2,
+      checkedIn: 1,
+    });
+
+    now += 60_000;
+    expect(await (await checkIn(handle, { ticket })).json()).toMatchObject({
+      status: 'already',
+      attendee: { checkedInAt: new Date(now - 60_000).toISOString() },
+      checkedIn: 1,
+    });
+
+    const summary = await handle(new Request(`${ORIGIN}/api/forms/meetup/check-ins`));
+    expect(await summary.json()).toEqual({ title: 'Meetup', name: 'name', total: 2, checkedIn: 1 });
+
+    const undo = await handle(
+      new Request(`${ORIGIN}/api/forms/meetup/check-ins/${id}`, {
+        method: 'DELETE',
+        headers: { origin: ORIGIN },
+      }),
+    );
+    expect(await undo.json()).toEqual({ ok: true, total: 2, checkedIn: 0 });
+  });
+
+  it('refuses forged, altered and cross-site tickets', async () => {
+    config = { title: 'Meetup', tickets: true };
+    const handle = makeHandler();
+    const { id, ticket } = (await (await handle(post(alex))).json()) as {
+      id: string;
+      ticket: string;
+    };
+    const forged = `${id}.${'A'.repeat(22)}`;
+    const otherForm = `${id}.${(await createSigner(SECRET).sign(`ticket:other:${id}`)).slice(0, 22)}`;
+    for (const bad of [forged, otherForm, id, 'nonsense', 42]) {
+      const res = await checkIn(handle, { ticket: bad });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe('invalid_ticket');
+    }
+    expect((await checkIn(handle, { ticket }, 'https://evil.example')).status).toBe(403);
+    expect(await storage.countCheckIns('meetup')).toBe(0);
+  });
+
+  it('keeps check-in behind Studio sign-in', async () => {
+    config = { title: 'Meetup', tickets: true };
+    const handle = createOpenFormHandler({
+      registry: { list: async () => ['meetup'], load: async () => definition() },
+      storage,
+      secret: SECRET,
+      config: { protection: { minimumCompletionTime: false, rateLimit: false } },
+      adminAuth: { authorize: () => false },
+      publicStudio: 'read-only',
+    });
+    const { ticket } = (await (await handle(post(alex))).json()) as { ticket: string };
+    expect((await checkIn(handle, { ticket })).status).toBe(401);
+    expect(await storage.countCheckIns('meetup')).toBe(0);
+  });
+});

@@ -22,14 +22,29 @@ import {
   scheduleEdit,
   scheduleOf,
   submissionWindow,
+  ticketHolder,
+  ticketNameField,
+  ticketsEnabled,
   translationCoverage,
   validateSubmission,
   type WindowStatus,
 } from '../schema/index.ts';
-import type { CreateSubmissionResult, StorageAdapter, StoredOverrides } from '../storage/index.ts';
+import type {
+  CreateSubmissionResult,
+  StorageAdapter,
+  StoredOverrides,
+  StoredSubmission,
+} from '../storage/index.ts';
 import { isLoopbackHost, rateLimitSubject } from './address.ts';
 import { type AdminAuth, createAdminGate, sentOverHttps } from './admin.ts';
-import { checkTimingToken, createSigner, issueTimingToken, type Signer } from './crypto.ts';
+import {
+  checkTimingToken,
+  createSigner,
+  issueTicket,
+  issueTimingToken,
+  type Signer,
+  verifyTicket,
+} from './crypto.ts';
 import { responseColumns } from './export.ts';
 import { EXPORT_CONTENT_TYPES, exportFormResponses, schemaHistory } from './form-export.ts';
 import { TURNSTILE_TEST_SECRET, TURNSTILE_TEST_SITE_KEY, verifyTurnstile } from './turnstile.ts';
@@ -612,10 +627,13 @@ export function createOpenFormHandler(opts: OpenFormHandlerOptions): OpenFormHan
     }
 
     const headers: HeadersInit = visitor.setCookie ? { 'set-cookie': visitor.setCookie } : {};
-    const respond = (outcome: Outcome) => {
+    const respond = async (outcome: Outcome) => {
       if (outcome.ok) {
         const { id, number } = outcome.submission;
-        return json({ id, number }, 201, headers);
+        if (!ticketsEnabled(def.config)) return json({ id, number }, 201, headers);
+        const ticket = await issueTicket(signer, def.id, id);
+        const holder = ticketHolder(result.values, ticketNameField(def.config, def.schema));
+        return json({ id, number, ticket, ...(holder ? { holder } : {}) }, 201, headers);
       }
       if (outcome.reason === 'full') {
         throw new HttpError(410, 'full', policy?.fullMessage ?? messages.fullMessage);
@@ -733,6 +751,12 @@ export function createOpenFormHandler(opts: OpenFormHandlerOptions): OpenFormHan
           (turnstileTest || defaultSiteKey || protectionOf(def, null).turnstile?.siteKey),
       ),
       responses,
+      tickets: ticketsEnabled(def.config)
+        ? {
+            name: ticketNameField(def.config, def.schema) ?? null,
+            checkedIn: await storage.countCheckIns(def.id),
+          }
+        : null,
       embed: { origins: embedOrigins },
       webhooks: webhooks.targets(def.id).map((hook) => ({
         origin: new URL(hook.url).origin,
@@ -795,6 +819,86 @@ export function createOpenFormHandler(opts: OpenFormHandlerOptions): OpenFormHan
     });
     const columns = responseColumns(await schemasFor(id as string), page.items);
     return json({ ...page, columns, limit, offset });
+  }
+
+  async function loadTicketedForm(id: string) {
+    const def = await loadForm(id);
+    if (!ticketsEnabled(def.config)) {
+      throw new HttpError(
+        404,
+        'not_found',
+        'This form has no tickets. Set `tickets` in defineForm.',
+      );
+    }
+    return def;
+  }
+
+  async function attendance(def: FormDefinition) {
+    const [total, checkedIn] = await Promise.all([
+      storage.countSubmissions(def.id),
+      storage.countCheckIns(def.id),
+    ]);
+    return { total, checkedIn };
+  }
+
+  const attendee = (def: FormDefinition, submission: StoredSubmission) => ({
+    id: submission.id,
+    number: submission.number,
+    name: ticketHolder(submission.data, ticketNameField(def.config, def.schema)) ?? null,
+    createdAt: submission.createdAt,
+    checkedInAt: submission.checkedInAt ?? null,
+  });
+
+  async function getCheckIns(_ctx: RouteContext, [id]: string[]) {
+    const def = await loadTicketedForm(id as string);
+    return json({
+      title: def.schema.title ?? def.id,
+      name: ticketNameField(def.config, def.schema) ?? null,
+      ...(await attendance(def)),
+    });
+  }
+
+  /** Body: `{ ticket }` as scanned (a bare ticket or its link), or `{ id }` picked from the list. */
+  async function checkIn({ request, now }: RouteContext, [id]: string[]) {
+    assertSameOrigin(request);
+    const def = await loadTicketedForm(id as string);
+    const body = await readJson(request, 4096);
+    let sid: string | null;
+    if (body.ticket !== undefined) {
+      sid = await verifyTicket(signer, def.id, body.ticket);
+      if (!sid) {
+        throw new HttpError(
+          400,
+          'invalid_ticket',
+          'This is not a ticket for this form: it was made for another form, or changed.',
+        );
+      }
+    } else {
+      sid = typeof body.id === 'string' && body.id.length <= 64 ? body.id : null;
+      if (!sid)
+        throw new HttpError(400, 'bad_request', 'Send the scanned ticket or a response id.');
+    }
+    const result = await storage.checkIn(def.id, sid, new Date(now).toISOString());
+    if (!result) {
+      throw new HttpError(
+        404,
+        'not_found',
+        'No response for this ticket: it may have been deleted.',
+      );
+    }
+    return json({
+      status: result.status,
+      attendee: attendee(def, result.submission),
+      ...(await attendance(def)),
+    });
+  }
+
+  async function undoCheckIn({ request }: RouteContext, [id, sid]: string[]) {
+    assertSameOrigin(request);
+    const def = await loadTicketedForm(id as string);
+    const undone = await storage.undoCheckIn(def.id, sid as string);
+    if (!undone) throw new HttpError(404, 'not_found', 'This response is not checked in.');
+    return json({ ok: true, ...(await attendance(def)) });
   }
 
   async function getSubmission(_ctx: RouteContext, [id, sid]: string[]) {
@@ -968,6 +1072,24 @@ export function createOpenFormHandler(opts: OpenFormHandlerOptions): OpenFormHan
       pattern: new RegExp(`^/forms/${SEG}/submissions/${SEG}$`),
       admin: true,
       handle: deleteSubmission,
+    },
+    {
+      method: 'GET',
+      pattern: new RegExp(`^/forms/${SEG}/check-ins$`),
+      admin: true,
+      handle: getCheckIns,
+    },
+    {
+      method: 'POST',
+      pattern: new RegExp(`^/forms/${SEG}/check-ins$`),
+      admin: true,
+      handle: checkIn,
+    },
+    {
+      method: 'DELETE',
+      pattern: new RegExp(`^/forms/${SEG}/check-ins/${SEG}$`),
+      admin: true,
+      handle: undoCheckIn,
     },
     {
       method: 'GET',

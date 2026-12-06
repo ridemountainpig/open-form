@@ -50,6 +50,11 @@ export type Messages = {
   addToCalendar: string;
   googleCalendar: string;
   icsDownload: string;
+  ticketTitle: string;
+  ticketHint: string;
+  ticketSample: string;
+  ticketCode: string;
+  saveTicket: string;
   closedTitle: string;
   closedMessage: string;
   notOpenMessage: string;
@@ -119,6 +124,11 @@ const en: Messages = {
   addToCalendar: 'Add to calendar',
   googleCalendar: 'Google Calendar',
   icsDownload: 'Apple / Outlook (.ics)',
+  ticketTitle: 'Your ticket',
+  ticketHint: "Show this code at the entrance. Save it now: this page won't show it again.",
+  ticketSample: 'A sample ticket: the real one appears after a real response.',
+  ticketCode: 'Entry QR code',
+  saveTicket: 'Save ticket',
   closedTitle: 'This form is closed',
   closedMessage: 'This form is no longer accepting responses.',
   notOpenMessage: 'This form opens on {date}.',
@@ -186,6 +196,11 @@ const zhTW: Messages = {
   addToCalendar: '加入行事曆',
   googleCalendar: 'Google 日曆',
   icsDownload: 'Apple / Outlook（.ics）',
+  ticketTitle: '你的入場票',
+  ticketHint: '入場時出示這個 QR code。請現在存起來，離開這頁就看不到了。',
+  ticketSample: '範例票券：實際送出後才會產生真正的票。',
+  ticketCode: '入場 QR code',
+  saveTicket: '儲存票券圖片',
   closedTitle: '表單已關閉',
   closedMessage: '此表單已停止收件。',
   notOpenMessage: '此表單將於 {date} 開放填寫。',
@@ -254,6 +269,11 @@ const zhCN: Messages = {
   addToCalendar: '添加到日历',
   googleCalendar: 'Google 日历',
   icsDownload: 'Apple / Outlook（.ics）',
+  ticketTitle: '你的入场券',
+  ticketHint: '入场时出示这个二维码。请现在保存，离开此页后就看不到了。',
+  ticketSample: '示例票券：真正提交后才会生成真实的票。',
+  ticketCode: '入场二维码',
+  saveTicket: '保存票券图片',
   closedTitle: '表单已关闭',
   closedMessage: '此表单已停止收集。',
   notOpenMessage: '此表单将于 {date} 开放填写。',
@@ -324,6 +344,12 @@ const ja: Messages = {
   addToCalendar: 'カレンダーに追加',
   googleCalendar: 'Google カレンダー',
   icsDownload: 'Apple / Outlook（.ics）',
+  ticketTitle: 'あなたのチケット',
+  ticketHint:
+    '入場時にこのコードを提示してください。このページは再表示できないので、今すぐ保存してください。',
+  ticketSample: 'サンプルのチケットです。実際に送信すると本物が表示されます。',
+  ticketCode: '入場用 QR コード',
+  saveTicket: 'チケットを保存',
   closedTitle: 'このフォームは締め切りました',
   closedMessage: 'このフォームは現在、回答を受け付けていません。',
   notOpenMessage: 'このフォームは{date}から回答を受け付けます。',
