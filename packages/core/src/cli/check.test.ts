@@ -33,7 +33,19 @@ describe('ticketWarnings', () => {
   const schema = { id: 'f', pages: [{ index: 0, when: [] }], fields: [email()] } as FormSchema;
   it('asks for a holder field the form has', () => {
     expect(ticketWarnings({ schema, config: {} })).toEqual([]);
-    expect(ticketWarnings({ schema, config: { tickets: { name: 'email' } } })).toEqual([]);
+    expect(ticketWarnings({ schema, config: { tickets: { name: 'email' } } })[0]).toMatch(
+      /left blank/,
+    );
+    const required = { ...schema, fields: [email({ required: true })] };
+    expect(ticketWarnings({ schema: required, config: { tickets: { name: 'email' } } })).toEqual(
+      [],
+    );
+    expect(
+      ticketWarnings({
+        schema: required,
+        config: { tickets: { name: 'email' }, success: { redirect: 'https://example.com' } },
+      })[0],
+    ).toMatch(/redirect/);
     expect(ticketWarnings({ schema, config: { tickets: true } })[0]).toMatch(
       /only response numbers/,
     );

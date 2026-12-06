@@ -361,12 +361,25 @@ export function uniqueWarnings(definition: Pick<FormDefinition, 'schema' | 'conf
 export function ticketWarnings(definition: Pick<FormDefinition, 'schema' | 'config'>): string[] {
   const problem = ticketConfigProblem(definition.config, definition.schema);
   if (problem) return [problem];
-  if (definition.config.tickets && !ticketNameField(definition.config, definition.schema)) {
-    return [
-      "tickets: no text field names the holder, so tickets and check-in show only response numbers. Set tickets: { name: '<field>' }.",
-    ];
+  if (!definition.config.tickets) return [];
+  const warnings: string[] = [];
+  const holder = ticketNameField(definition.config, definition.schema);
+  const field = definition.schema.fields.find((f) => f.name === holder);
+  if (!field) {
+    warnings.push(
+      "tickets: no text field is named like a name, so tickets and check-in show only response numbers. Set tickets: { name: '<field>' }.",
+    );
+  } else if (!field.required || field.when.length > 0) {
+    warnings.push(
+      `tickets: '${field.name}' names the holder but can be left blank or hidden, so some tickets would show no name. Make it required and always shown.`,
+    );
   }
-  return [];
+  if (definition.config.success?.redirect) {
+    warnings.push(
+      'tickets: success.redirect is ignored for ticketed responses, so people stay on the thank-you screen to save their ticket.',
+    );
+  }
+  return warnings;
 }
 
 /** Without its secret the server refuses every response, so say so before deploying. */

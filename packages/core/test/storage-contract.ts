@@ -68,16 +68,13 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
         storage.checkIn('f', amy.id, '2026-12-06T10:00:01.000Z'),
       ]);
       expect(scans.map((scan) => scan?.status).sort()).toEqual(['already', 'checked-in']);
-      expect(scans.map((scan) => scan?.submission.checkedInAt)).toEqual([
-        '2026-12-06T10:00:00.000Z',
-        '2026-12-06T10:00:00.000Z',
-      ]);
+      const winner = scans.find((scan) => scan?.status === 'checked-in')?.submission.checkedInAt;
+      expect(winner).toMatch(/^2026-12-06T10:00:0[01]\.000Z$/);
+      expect(scans.map((scan) => scan?.submission.checkedInAt)).toEqual([winner, winner]);
       expect(scans[0]?.submission.data).toEqual({ name: 'Amy' });
       expect(await storage.countCheckIns('f')).toBe(1);
       expect(await storage.countCheckIns('other')).toBe(0);
-      expect((await storage.getSubmission('f', amy.id))?.checkedInAt).toBe(
-        '2026-12-06T10:00:00.000Z',
-      );
+      expect((await storage.getSubmission('f', amy.id))?.checkedInAt).toBe(winner);
       expect(await storage.checkIn('other', amy.id)).toBeNull();
       expect(await storage.checkIn('f', 'missing')).toBeNull();
 

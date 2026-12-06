@@ -18,7 +18,7 @@ describe('tickets', () => {
     const fields = [field('email', 'email'), field('company'), field('fullName')];
     expect(ticketNameField(undefined, { fields })).toBeUndefined();
     expect(ticketNameField({ tickets: true }, { fields })).toBe('fullName');
-    expect(ticketNameField({ tickets: true }, { fields: fields.slice(0, 2) })).toBe('company');
+    expect(ticketNameField({ tickets: true }, { fields: fields.slice(0, 2) })).toBeUndefined();
     expect(ticketNameField({ tickets: { name: 'email' } }, { fields })).toBe('email');
     expect(ticketConfigProblem({ tickets: { name: 'nope' } }, { fields })).toMatch(/not a field/);
   });

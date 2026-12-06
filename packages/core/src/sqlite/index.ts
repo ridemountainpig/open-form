@@ -504,13 +504,21 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
     },
 
     async checkIn(formId, id, at = new Date().toISOString()) {
-      const { changes } = stmt.checkIn.run(at, formId, id);
-      const row = stmt.get.get(formId, id) as SubmissionRow | undefined;
-      if (!row?.checked_in_at) return null;
-      return {
-        status: Number(changes) > 0 ? 'checked-in' : 'already',
-        submission: { ...toSubmission(row), checkedInAt: row.checked_in_at },
-      };
+      // One write transaction: another process's undo can't slip between the update and the read.
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const { changes } = stmt.checkIn.run(at, formId, id);
+        const row = stmt.get.get(formId, id) as SubmissionRow | undefined;
+        db.exec('COMMIT');
+        if (!row?.checked_in_at) return null;
+        return {
+          status: Number(changes) > 0 ? 'checked-in' : 'already',
+          submission: { ...toSubmission(row), checkedInAt: row.checked_in_at },
+        };
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
     },
 
     async undoCheckIn(formId, id) {

@@ -288,8 +288,11 @@ export const config = defineForm({
   and the response number, and a **Save ticket** button that downloads it as a
   PNG for the photo library. The page won't show it again, and it says so.
 - The holder is named by `tickets.name`; `tickets: true` uses the first text
-  field whose name looks like a name (`name`, `fullName`, `姓名`), else the first
-  text field. `open-form check` warns when there's none.
+  field whose name looks like a name (`name`, `fullName`, `姓名`), and never
+  another text answer such as an ID number. `open-form check` warns when there's
+  no holder field, or when it can be left blank.
+- The ticket only exists on the thank-you screen, so `success.redirect` is
+  skipped for ticketed responses.
 - A ticket is the response id plus a 128-bit HMAC signed with the project's
   secret, so it can't be guessed from another ticket or made up, and a ticket
   for one form is refused by another. It checks in once: a second scan shows

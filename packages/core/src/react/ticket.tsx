@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { checkInUrl, encodeQr, type QrCode, qrPath } from '../schema/index.ts';
 import { useFormContext, useRuntime } from './context.ts';
-import { useTranslate } from './i18n.tsx';
 
 export type IssuedTicket = { code: string; name?: string; number?: number };
 
@@ -10,6 +9,16 @@ const SAMPLE: IssuedTicket = {
   code: '00000000-0000-4000-8000-000000000000.sample-ticket-preview00',
   number: 1,
 };
+
+/** Studio is served by the server that takes the form's responses, which may be another site's (`FormHost api`). */
+function studioOrigin(endpoint: string | undefined): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return new URL(endpoint ?? '/', window.location.href).origin;
+  } catch {
+    return window.location.origin;
+  }
+}
 
 /** Draws the ticket as a PNG people can keep in their photos: QR, holder, form, number. */
 function ticketImage(qr: QrCode, lines: { name?: string; title?: string; number?: number }) {
@@ -52,17 +61,14 @@ function ticketImage(qr: QrCode, lines: { name?: string; title?: string; number?
 }
 
 /** The entry ticket on the thank-you screen when the form sets `tickets`. */
-export function EntryTicket({ ticket }: { ticket?: IssuedTicket }) {
-  const { config, formId, preview } = useRuntime();
+export function EntryTicket({ ticket, title }: { ticket?: IssuedTicket; title?: string }) {
+  const { formId, preview, endpoint } = useRuntime();
   const { messages } = useFormContext('EntryTicket');
-  const tr = useTranslate();
   const shown = ticket ?? (preview ? SAMPLE : undefined);
-  const title = config?.title ? tr(config.title) : undefined;
   const qr = useMemo(() => {
     if (!shown) return null;
-    const origin = typeof window === 'undefined' ? '' : window.location.origin;
-    return encodeQr(checkInUrl(origin, formId ?? 'form', shown.code));
-  }, [shown, formId]);
+    return encodeQr(checkInUrl(studioOrigin(endpoint), formId ?? 'form', shown.code));
+  }, [shown, formId, endpoint]);
   const [image, setImage] = useState<string | null>(null);
   useEffect(() => {
     if (!qr || !shown) return;

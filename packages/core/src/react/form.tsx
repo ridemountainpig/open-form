@@ -823,7 +823,8 @@ function InteractiveForm({
         });
         runtime.onSubmitted?.({ id: body.id });
         const redirect = config?.success?.redirect;
-        if (redirect && !runtime.preview) {
+        // A ticket lives only on this screen: leaving would lose it.
+        if (redirect && !body.ticket && !runtime.preview) {
           (runtime.redirect ?? ((url: string) => window.location.assign(url)))(redirect);
         }
         return;
@@ -1072,7 +1073,7 @@ function InteractiveForm({
                 {successMessage ? tr(successMessage) : messages.successMessage}
               </p>
             ))}
-        {config?.tickets && <EntryTicket ticket={ticket} />}
+        {config?.tickets && <EntryTicket ticket={ticket} title={title} />}
         {config?.success?.calendar && <AddToCalendar {...config.success.calendar} />}
       </Success>
     );

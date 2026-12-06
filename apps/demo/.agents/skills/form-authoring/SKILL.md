@@ -277,7 +277,7 @@ defineForm({
     rateLimit: { max: 10, window: '10m' },  // valid submissions per IP (IPv6 /64) per form; false to disable
     turnstile: true,                        // Cloudflare Turnstile on submit, out of sight unless it needs a click; off by default. The server needs OPEN_FORM_TURNSTILE_SITE_KEY and OPEN_FORM_TURNSTILE_SECRET ({ siteKey } puts the public key in code instead)
   },
-  success: { title: 'Thanks!', message: 'See you there.', redirect: 'https://…' },
+  success: { title: 'Thanks!', message: 'See you there.', redirect: 'https://…' },  // redirect: not with tickets, which need the thank-you screen
   // event forms: success: { calendar: { start: '2026-11-15T19:00', end: '2026-11-15T21:00', location: '…' } } — see *Event forms*
   tickets: true,                   // in-person events checked in at the door: a QR ticket on the thank-you screen, scanned in Studio — see *Entry tickets*
   drafts: true,                    // long forms: keep unfinished answers in the browser 7 days ({ expires: '1d' }); off by default for shared computers
@@ -323,12 +323,13 @@ success: {
 When people sign up to attend in person (meetup, study group, market, workshop) and the user mentions the door, a guest list or check-in, set `tickets`: the thank-you screen shows a QR ticket with a **Save ticket** button, and organizers scan it at Studio's `/studio/<id>/check-in` (duplicates warn, arrived / not yet counts, check-in by name).
 
 ```ts
-tickets: true,                 // names the holder by the first name-like text field
-tickets: { name: 'fullName' }, // or pick the field
+tickets: true,                 // names the holder by the first text field named like a name (name, fullName, 姓名)
+tickets: { name: 'fullName' }, // or pick the field: do this when the name field is called something else
 ```
 
-- The ticket names its holder, so the form needs a required name field; `check` warns otherwise.
-- Pair it with `submissions.maxResponses` for capacity and `uniqueBy: 'email'` so one person holds one ticket.
+- The ticket prints its holder's answer, so it needs a required, always-shown name field. `tickets: true` only picks a text field named like a name, never another text answer (an ID number); with none, set `tickets.name`. `check` warns when there's no holder field or it can be left blank.
+- Pair it with `submissions.maxResponses` for capacity and `uniqueBy: 'email'` with a required, always-shown `<Email>`: that's one ticket per email address (not per person; two addresses get two tickets).
+- No `success.redirect`: the ticket exists only on the thank-you screen, so a ticketed response stays there and the redirect is skipped (`check` warns).
 - Say in the success copy to save the ticket and show it at the door: the page won't show it again. Don't promise it by email; Open Form doesn't send mail.
 - It shows after any `<Success>` children and `success.calendar`. Style it with `.of-ticket` (`.of-ticket-card`, `.of-ticket-qr`, `.of-ticket-name`, `.of-ticket-save`); keep the QR black on white.
 - Not for online events, applications or anything without a door.

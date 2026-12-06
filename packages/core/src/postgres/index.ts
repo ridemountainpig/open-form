@@ -493,25 +493,29 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
     },
 
     async checkIn(formId, id, at = new Date().toISOString()) {
-      // The row lock makes a second scan at the same moment wait, then see the first.
-      const updated = await pool.query(
-        `UPDATE ${t('submissions')} SET checked_in_at = $1
-         WHERE form_id = $2 AND id = $3 AND checked_in_at IS NULL RETURNING *`,
-        [at, formId, id],
-      );
-      const row =
-        updated.rows[0] ??
-        (
-          await pool.query(`SELECT * FROM ${t('submissions')} WHERE form_id = $1 AND id = $2`, [
-            formId,
-            id,
-          ])
-        ).rows[0];
-      if (!row?.checked_in_at) return null;
-      return {
-        status: updated.rows[0] ? 'checked-in' : 'already',
-        submission: { ...toSubmission(row), checkedInAt: row.checked_in_at as string },
-      };
+      // The row lock makes a second scan (or an undo) wait, so the decision and the row agree.
+      return transaction(async (tx) => {
+        const { rows } = await tx.query(
+          `SELECT * FROM ${t('submissions')} WHERE form_id = $1 AND id = $2 FOR UPDATE`,
+          [formId, id],
+        );
+        const current = rows[0];
+        if (!current) return null;
+        if (current.checked_in_at) {
+          return {
+            status: 'already' as const,
+            submission: { ...toSubmission(current), checkedInAt: current.checked_in_at as string },
+          };
+        }
+        await tx.query(
+          `UPDATE ${t('submissions')} SET checked_in_at = $1 WHERE form_id = $2 AND id = $3`,
+          [at, formId, id],
+        );
+        return {
+          status: 'checked-in' as const,
+          submission: { ...toSubmission(current), checkedInAt: at },
+        };
+      });
     },
 
     async undoCheckIn(formId, id) {

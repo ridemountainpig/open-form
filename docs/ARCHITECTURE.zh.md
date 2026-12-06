@@ -368,7 +368,8 @@ meta             (key, value)                                                -- 
 ### Postgres（`@open-form-build/core/postgres`）
 
 - 同樣的表，放在獨立 schema（預設 `open_form`，可用 `createPostgresStorage({ schema })` 改），不跟 app 在 `public` 的表混在一起。`data`、`schema` 與覆寫資料用 `json` 而非 `jsonb`：答案取回時欄位順序與表單送出時相同。時間跟 SQLite 一樣存 ISO-8601 `TEXT`，所有 adapter 回傳的 `createdAt` 字串一致。另加 `(form_id, number)` 唯一索引。
-- 目前只有一個 migration（整份現行 schema），記錄在 `open_form.meta`。server 先不加鎖讀 `schema_version`（serverless 熱啟動只多一個 query），落後時才在 migration transaction 內取 `pg_advisory_xact_lock`；同時冷啟動的其他實例會等待，之後發現已無事可做。只有 `pg_namespace` 沒有該 schema 時才建立，所以只擁有既有 schema 的 role 也能用。
+- 目前有兩個 migration（① v0.4 時的整份 schema ② `submissions.checked_in_at`），記錄在 `open_form.meta`。server 先不加鎖讀 `schema_version`（serverless 熱啟動只多一個 query），落後時才在 migration transaction 內取 `pg_advisory_xact_lock`；同時冷啟動的其他實例會等待，之後發現已無事可做。只有 `pg_namespace` 沒有該 schema 時才建立，所以只擁有既有 schema 的 role 也能用。
+- `checkIn` 先鎖住該筆回覆（`SELECT … FOR UPDATE`）再判斷，所以同一張票被掃兩次、或掃描與撤銷同時發生時，會依序處理。
 - `createSubmission` 在一個 transaction 內：upsert 該表單的 `form_counters` 列並 `SELECT … FOR UPDATE`，再檢查 `maxResponses` 與 unique key、遞增計數器、插入。這個 row lock 讓同一表單的回覆跨 process 依序寫入，READ COMMITTED 下後續語句看得到前一筆。partial unique index 的 `23505` 仍轉成 `duplicate`。編號只來自計數器，沒有舊資料需要用 `MAX(number)` 墊底。
 - 搜尋在 SQL 內：`jsonb_path_query(data::jsonb, 'strict $.**')` 只取字串與數字，跳脫萬用字元後 `ILIKE`。沒有篩選或欄位排序時，`COUNT`／`ORDER BY number`／`LIMIT`／`OFFSET` 都在 SQL；有的話，adapter 讀出該表單符合搜尋的列，交給 `pageSubmissions`（`storage/list.ts`，與 memory adapter 共用）跑 `responseFilterTest`／`responseSortKey`——Postgres 不能呼叫 JavaScript，把 26 個含時區的運算子翻成 SQL 會讓 adapter 之間結果不一致。常用運算子下推到 SQL 是之後的優化，由共用的合約測試把關。
 - 連線：`pg` 的 `Pool`（只用 unnamed statement，PgBouncer／Supabase transaction pooling 可用），掛 `error` listener，閒置連線斷掉不會讓 server 崩潰。遠端主機沒寫 `sslmode` 時補上 `sslmode=verify-full`；遠端 `sslmode=disable` 會印警告。連線字串只透過 `redactUrl` 顯示（密碼與類似 `password=` 的 query 參數換成 `***`）。

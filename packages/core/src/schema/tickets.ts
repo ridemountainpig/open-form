@@ -3,7 +3,7 @@ import type { FormSchema, FormValues } from './types.ts';
 
 /** `defineForm({ tickets })`: an entry ticket on the thank-you screen, scanned at the door. */
 export type TicketConfig = {
-  /** The field whose answer names the ticket holder. Default: the first text field. */
+  /** The field whose answer names the ticket holder. Default: the first text field named like a name. */
   name?: string;
 };
 
@@ -22,8 +22,10 @@ export function ticketNameField(
   const tickets = config?.tickets;
   if (!tickets) return undefined;
   if (typeof tickets === 'object' && tickets.name) return tickets.name;
-  const text = schema.fields.filter((field) => field.type === 'text');
-  return (text.find((field) => /name|姓名|名字|名前/i.test(field.name)) ?? text[0])?.name;
+  // Only a field named like a name: any other text answer (an ID number) would end up printed on the ticket.
+  return schema.fields.find(
+    (field) => field.type === 'text' && /name|姓名|名字|名前/i.test(field.name),
+  )?.name;
 }
 
 export function ticketHolder(values: FormValues, field: string | undefined): string | undefined {

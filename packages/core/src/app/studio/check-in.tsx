@@ -1,4 +1,4 @@
-import { ArrowLeft, Camera, CameraOff, Check, CircleAlert, Search, X } from 'lucide-react';
+import { ArrowLeft, Camera, CameraOff, Check, CircleAlert, LogIn, Search, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -13,7 +13,7 @@ import {
   useResource,
 } from './api.ts';
 import { useT } from './i18n.tsx';
-import { useReadOnly } from './session.tsx';
+import { useReadOnly, useSession } from './session.tsx';
 import { Button, Card, cx, ErrorNotice, Segmented, Skeleton } from './ui.tsx';
 
 const LIST_LIMIT = 500;
@@ -74,6 +74,8 @@ export function CheckIn() {
   const summary = useResource<CheckInSummary>(`${formPath(formId)}/check-ins`, { refresh: 5000 });
   const [counts, setCounts] = useState<Attendance>();
   const [outcome, setOutcome] = useState<Outcome>();
+  const [undoError, setUndoError] = useState<string>();
+  const session = useSession();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<'all' | 'waiting' | 'arrived'>('all');
@@ -98,15 +100,23 @@ export function CheckIn() {
   }, [t, summary.data?.title, formId]);
 
   const reloadList = list.reload;
+  const reloadSummary = summary.reload;
+  // Scans can finish out of order: only the newest one gets to speak.
+  const latest = useRef(0);
   const submit = useCallback(
     async (by: { ticket: string } | { id: string }) => {
+      const attempt = ++latest.current;
+      setUndoError(undefined);
       try {
         const result = await checkIn(formId, by);
+        if (attempt !== latest.current) return;
         setCounts({ total: result.total, checkedIn: result.checkedIn });
         setOutcome({ kind: result.status === 'checked-in' ? 'ok' : 'already', result });
         feedback(result.status === 'checked-in');
         reloadList();
+        reloadSummary();
       } catch (err) {
+        if (attempt !== latest.current) return;
         const status = err instanceof ApiError ? err.status : 0;
         const message =
           status === 400
@@ -120,7 +130,7 @@ export function CheckIn() {
         feedback(false);
       }
     },
-    [formId, reloadList, t],
+    [formId, reloadList, reloadSummary, t],
   );
 
   // A ticket scanned with the phone's own camera app opens this page with it in the hash.
@@ -138,10 +148,18 @@ export function CheckIn() {
   }, [readOnly, submit]);
 
   const undo = async (id: string) => {
-    const result = await undoCheckIn(formId, id).catch(() => null);
-    if (result) setCounts({ total: result.total, checkedIn: result.checkedIn });
-    setOutcome(undefined);
+    setUndoError(undefined);
+    try {
+      const result = await undoCheckIn(formId, id);
+      setCounts({ total: result.total, checkedIn: result.checkedIn });
+      setOutcome((shown) =>
+        shown?.kind !== 'invalid' && shown?.result.attendee.id === id ? undefined : shown,
+      );
+    } catch (err) {
+      setUndoError(`${t('checkin.undoFailed')} ${err instanceof Error ? err.message : ''}`.trim());
+    }
     reloadList();
+    reloadSummary();
   };
 
   if (summary.error) {
@@ -180,9 +198,21 @@ export function CheckIn() {
         />
       )}
 
+      {undoError && (
+        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">
+          {undoError}
+        </p>
+      )}
+
       {readOnly ? (
-        <Card className="mt-4 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+        <Card className="mt-4 flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-zinc-600 dark:text-zinc-400">
           {t('checkin.readOnly')}
+          {session?.info.signIn && (
+            <Button variant="primary" onClick={session.openSignIn}>
+              <LogIn />
+              {t('session.submit')}
+            </Button>
+          )}
         </Card>
       ) : (
         <Scanner onTicket={(ticket) => submit({ ticket })} />
@@ -213,7 +243,11 @@ export function CheckIn() {
           />
         </div>
 
-        {!list.data ? (
+        {!list.data && list.error ? (
+          <div className="mt-3">
+            <ErrorNotice error={list.error} />
+          </div>
+        ) : !list.data ? (
           <Skeleton className="mt-3 h-40 w-full" />
         ) : items.length === 0 ? (
           <p className="mt-6 text-center text-sm text-zinc-500">{t('checkin.empty')}</p>
@@ -348,13 +382,18 @@ function Scanner({ onTicket }: { onTicket: (ticket: string) => void }) {
           video: { facingMode: 'environment' },
           audio: false,
         });
-        if (stopped || !video.current) return;
+        if (stopped || !video.current) {
+          // Stopped while the camera was opening: let it go.
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
         video.current.srcObject = stream;
         await video.current.play();
         const detect = await createDetector();
         const tick = async () => {
           if (stopped || !video.current) return;
           const text = await detect(video.current).catch(() => null);
+          if (stopped) return;
           const now = Date.now();
           if (text && (text !== last.current?.text || now - last.current.at > SAME_TICKET_MS)) {
             last.current = { text, at: now };
