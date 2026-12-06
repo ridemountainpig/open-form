@@ -14,6 +14,8 @@ import {
   isWallClockDate,
   type OpenFormConfig,
   resolveProtection,
+  ticketConfigProblem,
+  ticketNameField,
   translationCoverage,
 } from '../schema/index.ts';
 import type { FormDefinition } from '../server/index.ts';
@@ -109,6 +111,7 @@ export async function checkForms(userCwd: string, only?: string): Promise<CheckR
             ...deadFontWarnings(path.join(paths.formsRoot, id), userCwd),
             ...policyWarnings(definition.config, config),
             ...uniqueWarnings(definition),
+            ...ticketWarnings(definition),
             ...turnstileWarnings(definition.config, config),
             ...(theme && shownTheme && entry && !applied
               ? [unappliedThemeWarning(shownTheme, path.relative(userCwd, entry.file))]
@@ -349,6 +352,18 @@ export function uniqueWarnings(definition: Pick<FormDefinition, 'schema' | 'conf
   if (!field.required || field.when.length > 0) {
     return [
       `uniqueBy '${by}': responses that leave it blank or hidden aren't limited. Make the field required and always shown.`,
+    ];
+  }
+  return [];
+}
+
+/** A ticket names its holder by a field; without one, the door sees only response numbers. */
+export function ticketWarnings(definition: Pick<FormDefinition, 'schema' | 'config'>): string[] {
+  const problem = ticketConfigProblem(definition.config, definition.schema);
+  if (problem) return [problem];
+  if (definition.config.tickets && !ticketNameField(definition.config, definition.schema)) {
+    return [
+      "tickets: no text field names the holder, so tickets and check-in show only response numbers. Set tickets: { name: '<field>' }.",
     ];
   }
   return [];

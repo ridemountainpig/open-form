@@ -10,6 +10,7 @@ import {
   checkForms,
   configSecretProblems,
   languageLines,
+  ticketWarnings,
   turnstileWarnings,
   uniqueWarnings,
   unusedComponentWarnings,
@@ -26,6 +27,20 @@ const email = (extra: Partial<FieldSchema> = {}): FieldSchema => ({
 const form = (field: FieldSchema, uniqueBy = 'email') => ({
   schema: { id: 'f', pages: [{ index: 0, when: [] }], fields: [field] } as FormSchema,
   config: { submissions: { uniqueBy } },
+});
+
+describe('ticketWarnings', () => {
+  const schema = { id: 'f', pages: [{ index: 0, when: [] }], fields: [email()] } as FormSchema;
+  it('asks for a holder field the form has', () => {
+    expect(ticketWarnings({ schema, config: {} })).toEqual([]);
+    expect(ticketWarnings({ schema, config: { tickets: { name: 'email' } } })).toEqual([]);
+    expect(ticketWarnings({ schema, config: { tickets: true } })[0]).toMatch(
+      /only response numbers/,
+    );
+    expect(ticketWarnings({ schema, config: { tickets: { name: 'nope' } } })[0]).toMatch(
+      /not a field/,
+    );
+  });
 });
 
 describe('turnstileWarnings', () => {

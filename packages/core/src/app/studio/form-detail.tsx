@@ -1,9 +1,17 @@
-import { ArrowUpRight, Check, Link2 } from 'lucide-react';
+import { ArrowUpRight, Check, Link2, ScanLine } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
 import { formPath, type SchemaInfo, useResource } from './api.ts';
 import { useT } from './i18n.tsx';
-import { Button, ButtonLink, cx, ErrorNotice, Skeleton, StatusBadge } from './ui.tsx';
+import {
+  Button,
+  ButtonLink,
+  ButtonRouterLink,
+  cx,
+  ErrorNotice,
+  Skeleton,
+  StatusBadge,
+} from './ui.tsx';
 
 export type FormDetailContext = {
   formId: string;
@@ -61,16 +69,34 @@ export function FormDetail() {
             {info && <span className="text-zinc-400 dark:text-zinc-600"> · v{info.version}</span>}
           </p>
         </div>
-        {info?.published !== false && (
-          <div className="flex items-center gap-2">
-            <Button onClick={copy} aria-live="polite">
-              {copied ? <Check /> : <Link2 />}
-              {copied ? t('detail.copied') : t('detail.copyLink')}
-            </Button>
-            <ButtonLink href={`/f/${formId}`} target="_blank" rel="noreferrer" variant="primary">
-              {t('detail.openForm')}
-              <ArrowUpRight />
-            </ButtonLink>
+        {(info?.published !== false || info?.tickets) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {info?.tickets && (
+              <ButtonRouterLink to="check-in">
+                <ScanLine />
+                {t('checkin.title')}
+                <span className="text-zinc-500 tabular-nums">
+                  {info.tickets.checkedIn}/{info.responses}
+                </span>
+              </ButtonRouterLink>
+            )}
+            {info?.published !== false && (
+              <>
+                <Button onClick={copy} aria-live="polite">
+                  {copied ? <Check /> : <Link2 />}
+                  {copied ? t('detail.copied') : t('detail.copyLink')}
+                </Button>
+                <ButtonLink
+                  href={`/f/${formId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  variant="primary"
+                >
+                  {t('detail.openForm')}
+                  <ArrowUpRight />
+                </ButtonLink>
+              </>
+            )}
           </div>
         )}
       </div>

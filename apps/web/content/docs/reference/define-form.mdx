@@ -97,6 +97,11 @@ It's `theme/index.tsx` once it adds components.
       type: 'string[]',
       description: 'Fields a link may fill in, like `/f/<id>#name=Ada&email=ada@example.com`.',
     },
+    tickets: {
+      type: "boolean | { name?: string }",
+      default: 'false',
+      description: 'An entry QR ticket on the thank-you screen, checked in from Studio.',
+    },
   }}
 />
 
@@ -266,6 +271,34 @@ https://forms.example.com/f/meetup#name=Ada%20Lovelace&email=ada%40example.com
 
 `FormHost` takes the same answers as its `prefill` prop; read them from your own
 page with `readLinkPrefill(config.prefill ?? [], location.search, location.hash)`.
+
+## `tickets`
+
+Gives everyone who signs up an entry ticket, and gives you a check-in page for
+the door:
+
+```tsx
+export const config = defineForm({
+  submissions: { maxResponses: 80 },
+  tickets: { name: 'fullName' },
+});
+```
+
+- The thank-you screen shows a QR code with the holder's name, the form's title
+  and the response number, and a **Save ticket** button that downloads it as a
+  PNG for the photo library. The page won't show it again, and it says so.
+- The holder is named by `tickets.name`; `tickets: true` uses the first text
+  field whose name looks like a name (`name`, `fullName`, `姓名`), else the first
+  text field. `open-form check` warns when there's none.
+- A ticket is the response id plus a 128-bit HMAC signed with the project's
+  secret, so it can't be guessed from another ticket or made up, and a ticket
+  for one form is refused by another. It checks in once: a second scan shows
+  when it was first checked in.
+- Organizers scan tickets on [Studio's check-in page](/docs/core-feature/studio#check-in),
+  `/studio/<id>/check-in`, behind the same sign-in as the rest of Studio.
+
+The QR code holds a link to that page, so a phone's own camera app can scan a
+ticket too: it opens the check-in page and checks the ticket in.
 
 ## Dates and time zones
 

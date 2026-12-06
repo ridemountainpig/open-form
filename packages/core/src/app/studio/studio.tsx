@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { reportCurrent } from '../lib/forms.ts';
+import { CheckIn } from './check-in.tsx';
 import { CommandPalette, usePaletteShortcut } from './command-palette.tsx';
 import { StudioDataProvider } from './data.tsx';
 import { FormDetail } from './form-detail.tsx';
@@ -38,6 +39,8 @@ export default function Studio() {
 function StudioRoutes() {
   return (
     <Routes>
+      {/* Full screen, for a phone at the door. */}
+      <Route path=":formId/check-in" element={<CheckIn />} />
       <Route element={<Shell />}>
         <Route index element={<FormsList />} />
         <Route path="themes" element={<ThemeGallery />} />

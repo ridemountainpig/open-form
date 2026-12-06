@@ -162,6 +162,28 @@ read in, and **Response limit**. These map to the form's
 languages and translation coverage, webhooks, and the embed snippet. See
 [Submissions & protection](/docs/core-feature/submissions).
 
+## Check-in
+
+A form with [`tickets`](/docs/reference/define-form#tickets) gets a **Check-in**
+button next to its title, with how many have arrived. It opens
+`/studio/:formId/check-in`, a full-screen page made for a phone at the door:
+
+- **Scan tickets** opens the back camera and reads ticket QR codes one after
+  another. A green banner names who just checked in, with **Undo** for a wrong
+  scan; a ticket scanned again turns amber and says when it was first checked
+  in; a ticket for another form, or one that was changed, turns red.
+- The counts at the top (arrived, not yet) update as you scan, and every few
+  seconds from other organizers' phones.
+- **Attendees** lists everyone with a search box and All / Not yet / Checked in
+  filters, so someone without their ticket can be checked in by name.
+
+The camera needs HTTPS (or `localhost`). Where it can't open, scan with the
+phone's camera app instead: the ticket's link opens this page and checks it in.
+Several organizers can scan at once; each ticket still checks in once.
+
+Check-in writes, so it needs a signed-in organizer: a [read-only public
+Studio](#who-can-open-studio) shows the counts and the list without scanning.
+
 ## Themes
 
 `/studio/themes` is a read-only gallery of the reference themes in `themes/`:
@@ -187,6 +209,7 @@ so a deployed Studio shows them. See [Themes](/docs/core-feature/themes).
 | `/studio/:formId/responses` | Responses table; `/responses/:responseId` opens one response |
 | `/studio/:formId/schema` | Fields by step: data keys, types, validation, conditions |
 | `/studio/:formId/settings` | Schedule and settings in code |
+| `/studio/:formId/check-in` | Door check-in for a form with [`tickets`](/docs/reference/define-form#tickets) |
 | `/studio/themes` | Reference theme gallery |
 | `/studio/themes/:themeId` | Theme page: preview, tokens and `THEME.md` |
 | `/f/:formId` | The public form; an unknown id shows *Form not found* |

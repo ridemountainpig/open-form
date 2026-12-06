@@ -129,6 +129,22 @@ export function createMemoryStorage(): StorageAdapter {
     async hasUniqueKey(formId, uniqueKey) {
       return ofForm(formId).some((s) => s.uniqueKey === uniqueKey);
     },
+    async checkIn(formId, id, at = new Date().toISOString()) {
+      const row = submissions.find((s) => s.formId === formId && s.id === id);
+      if (!row) return null;
+      const status = row.checkedInAt ? 'already' : 'checked-in';
+      row.checkedInAt ??= at;
+      return { status, submission: strip(row) as StoredSubmission & { checkedInAt: string } };
+    },
+    async undoCheckIn(formId, id) {
+      const row = submissions.find((s) => s.formId === formId && s.id === id);
+      if (!row?.checkedInAt) return false;
+      delete row.checkedInAt;
+      return true;
+    },
+    async countCheckIns(formId) {
+      return ofForm(formId).filter((s) => s.checkedInAt).length;
+    },
     async getFormOverrides(formId) {
       return structuredClone(overrides.get(formId) ?? null);
     },

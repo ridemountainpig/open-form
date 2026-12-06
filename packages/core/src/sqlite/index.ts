@@ -81,6 +81,7 @@ const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY,
      expires_at INTEGER NOT NULL
    );`,
+  'ALTER TABLE submissions ADD COLUMN checked_in_at TEXT;',
 ];
 
 // node:sqlite still prints an ExperimentalWarning on Node 22. It is the whole
@@ -130,6 +131,7 @@ type SubmissionRow = {
   visitor_hash: string | null;
   locale: string | null;
   created_at: string;
+  checked_in_at?: string | null;
 };
 
 type VersionRow = {
@@ -150,6 +152,7 @@ function toSubmission(row: SubmissionRow): StoredSubmission {
     visitorHash: row.visitor_hash,
     locale: row.locale ?? null,
     createdAt: row.created_at,
+    ...(row.checked_in_at ? { checkedInAt: row.checked_in_at } : {}),
   };
 }
 
@@ -255,6 +258,17 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
     ),
     get: db.prepare('SELECT * FROM submissions WHERE form_id = ? AND id = ?'),
     delete: db.prepare('DELETE FROM submissions WHERE form_id = ? AND id = ?'),
+    checkIn: db.prepare(
+      `UPDATE submissions SET checked_in_at = ?
+       WHERE form_id = ? AND id = ? AND checked_in_at IS NULL`,
+    ),
+    undoCheckIn: db.prepare(
+      `UPDATE submissions SET checked_in_at = NULL
+       WHERE form_id = ? AND id = ? AND checked_in_at IS NOT NULL`,
+    ),
+    countCheckIns: db.prepare(
+      'SELECT COUNT(*) AS n FROM submissions WHERE form_id = ? AND checked_in_at IS NOT NULL',
+    ),
     hit: db.prepare(
       `INSERT INTO rate_limits (key_hash, window_start, count, expires_at) VALUES (?, ?, 1, ?)
        ON CONFLICT (key_hash, window_start) DO UPDATE SET count = count + 1
@@ -489,6 +503,25 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
       return Boolean(stmt.hasKey.get(formId, uniqueKey));
     },
 
+    async checkIn(formId, id, at = new Date().toISOString()) {
+      const { changes } = stmt.checkIn.run(at, formId, id);
+      const row = stmt.get.get(formId, id) as SubmissionRow | undefined;
+      if (!row?.checked_in_at) return null;
+      return {
+        status: Number(changes) > 0 ? 'checked-in' : 'already',
+        submission: { ...toSubmission(row), checkedInAt: row.checked_in_at },
+      };
+    },
+
+    async undoCheckIn(formId, id) {
+      return Number(stmt.undoCheckIn.run(formId, id).changes) > 0;
+    },
+
+    async countCheckIns(formId) {
+      const { n } = stmt.countCheckIns.get(formId) as { n: number };
+      return Number(n);
+    },
+
     async getFormOverrides(formId) {
       const row = stmt.getOverrides.get(formId) as OverridesRow | undefined;
       return row ? toOverrides(row) : null;
@@ -566,6 +599,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
             row.createdAt,
             row.updatedAt,
           );
+          if (row.checkedInAt) stmt.checkIn.run(row.checkedInAt, row.formId, row.id);
         }
         const setCounter = db.prepare(
           `INSERT INTO form_counters (form_id, last_number) VALUES (?, ?)

@@ -286,7 +286,7 @@ POST /api/forms/:id/submissions
   ├─ storage.createSubmission(..., { maxResponses, uniqueKey })   ← checked atomically inside a transaction
   └─ webhooks           submission.created delivered asynchronously after responding (waitUntil)
         │
-        └─ 201 { id, number }  /  400 too_fast|invalid_token|expired_token  /  409 duplicate
+        └─ 201 { id, number, ticket? }  /  400 too_fast|invalid_token|expired_token  /  409 duplicate
            410 closed|not_open|full  /  422 { errors }  /  429
 ```
 
@@ -314,6 +314,9 @@ POST   /api/forms/:id/submissions/delete { ids }    admin: bulk delete (1–500)
 PUT    /api/forms/:id/overrides                     admin: Studio submission-setting overrides (see §9)
 DELETE /api/forms/:id/overrides                     admin: revert to the settings in code
 GET    /api/forms/:id/export?format=csv|xlsx|json   admin
+GET    /api/forms/:id/check-ins                     admin: tickets forms only; total and checked-in counts
+POST   /api/forms/:id/check-ins { ticket } | { id } admin: check in once (HMAC-verified ticket, or a response picked by name); a repeat answers status 'already'
+DELETE /api/forms/:id/check-ins/:sid                admin: undo a check-in
 GET    /api/studio/session                          sign-in state (signedIn, readOnly, whether sign-out is possible, sign-in method)
 POST   /api/studio/session    { password }          password → session cookie (same-origin, 10 per IP (/64 for IPv6) / 10 minutes)
 DELETE /api/studio/session                          sign out
@@ -339,7 +342,7 @@ DELETE /api/studio/session                          sign out
 ```sql
 form_versions    (id, form_id, version, schema JSON, created_at)            UNIQUE(form_id, version)
 submissions      (id, form_id, number, form_version_id, data JSON, visitor_hash,
-                  unique_key, created_at, updated_at, locale)                UNIQUE(form_id, unique_key)
+                  unique_key, created_at, updated_at, locale, checked_in_at) UNIQUE(form_id, unique_key)
 submission_files (id, submission_id, field_name, storage_key, filename,
                   mime_type, size, created_at)                               -- enabled in the File Upload phase
 rate_limits      (key_hash, window_start, count, expires_at)                 PRIMARY KEY(key_hash, window_start)
@@ -349,7 +352,7 @@ revoked_sessions (id, expires_at)                                            PRI
 meta             (key, value)                                                -- schema_version, etc.
 ```
 
-- Migrations run in order, and `meta.schema_version` records the last one applied: ① the initial 4 tables ② `submissions.locale` (v0.3 localization) ③ `form_overrides` (Studio submission-setting overrides) ④ `form_counters` (response number counter) ⑤ `revoked_sessions` (revoke sessions on sign-out).
+- Migrations run in order, and `meta.schema_version` records the last one applied: ① the initial 4 tables ② `submissions.locale` (v0.3 localization) ③ `form_overrides` (Studio submission-setting overrides) ④ `form_counters` (response number counter) ⑤ `revoked_sessions` (revoke sessions on sign-out) ⑥ `submissions.checked_in_at` (entry-ticket check-in; Postgres migration 2).
 
 - Default path `.open-form/open-form.db` (override with `storage.path` or `OPEN_FORM_DB`), WAL mode.
 - Responses are personal data: the `.open-form/` directory is `0700`, the DB and its `-wal` / `-shm` are `0600` (the DB is created `0600`, and existing files are fixed when opened), and `secret` is `0600` (also tightened on read).

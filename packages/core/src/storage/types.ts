@@ -25,6 +25,8 @@ export type StoredSubmission = {
   /** The language the respondent saw, for multilingual forms. */
   locale?: string | null;
   createdAt: string;
+  /** When the respondent's entry ticket was scanned at the door; absent until then. */
+  checkedInAt?: string;
 };
 
 export type CreateSubmissionInput = {
@@ -40,6 +42,12 @@ export type CreateSubmissionInput = {
 export type CreateSubmissionResult =
   | { ok: true; submission: StoredSubmission }
   | { ok: false; reason: 'full' | 'duplicate' };
+
+/** `checked-in` the first time a response is checked in, `already` every time after. */
+export type CheckInResult = {
+  status: 'checked-in' | 'already';
+  submission: StoredSubmission & { checkedInAt: string };
+};
 
 export type ListSubmissionsOptions = {
   limit?: number;
@@ -122,6 +130,14 @@ export type StorageAdapter = {
    */
   deleteForm(formId: string): Promise<number>;
   hasUniqueKey(formId: string, uniqueKey: string): Promise<boolean>;
+  /**
+   * Marks a response as arrived, atomically: of two scans of one ticket at once, one
+   * gets `checked-in` and the other `already`. `null` when there's no such response.
+   */
+  checkIn(formId: string, id: string, at?: string): Promise<CheckInResult | null>;
+  /** Clears a check-in made by mistake; `false` when the response wasn't checked in. */
+  undoCheckIn(formId: string, id: string): Promise<boolean>;
+  countCheckIns(formId: string): Promise<number>;
   getFormOverrides(formId: string): Promise<StoredOverrides | null>;
   /** `null` drops them, so the form follows its code again. */
   setFormOverrides(formId: string, overrides: FormOverrides | null): Promise<void>;

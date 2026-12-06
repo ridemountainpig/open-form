@@ -92,6 +92,7 @@ const MIGRATIONS: Array<(s: string) => string[]> = [
        expires_at BIGINT NOT NULL
      )`,
   ],
+  (s) => [`ALTER TABLE ${s}.submissions ADD COLUMN checked_in_at TEXT`],
 ];
 
 const LOCAL_HOSTS = new Set(['', 'localhost', '127.0.0.1', '[::1]', '::1']);
@@ -196,6 +197,7 @@ function toSubmission(row: Record<string, unknown>): StoredSubmission {
     visitorHash: (row.visitor_hash as string | null) ?? null,
     locale: (row.locale as string | null) ?? null,
     createdAt: row.created_at as string,
+    ...(row.checked_in_at ? { checkedInAt: row.checked_in_at as string } : {}),
   };
 }
 
@@ -490,6 +492,46 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
       return rows.length > 0;
     },
 
+    async checkIn(formId, id, at = new Date().toISOString()) {
+      // The row lock makes a second scan at the same moment wait, then see the first.
+      const updated = await pool.query(
+        `UPDATE ${t('submissions')} SET checked_in_at = $1
+         WHERE form_id = $2 AND id = $3 AND checked_in_at IS NULL RETURNING *`,
+        [at, formId, id],
+      );
+      const row =
+        updated.rows[0] ??
+        (
+          await pool.query(`SELECT * FROM ${t('submissions')} WHERE form_id = $1 AND id = $2`, [
+            formId,
+            id,
+          ])
+        ).rows[0];
+      if (!row?.checked_in_at) return null;
+      return {
+        status: updated.rows[0] ? 'checked-in' : 'already',
+        submission: { ...toSubmission(row), checkedInAt: row.checked_in_at as string },
+      };
+    },
+
+    async undoCheckIn(formId, id) {
+      const { rowCount } = await pool.query(
+        `UPDATE ${t('submissions')} SET checked_in_at = NULL
+         WHERE form_id = $1 AND id = $2 AND checked_in_at IS NOT NULL`,
+        [formId, id],
+      );
+      return Number(rowCount) > 0;
+    },
+
+    async countCheckIns(formId) {
+      const { rows } = await pool.query(
+        `SELECT COUNT(*) AS n FROM ${t('submissions')}
+         WHERE form_id = $1 AND checked_in_at IS NOT NULL`,
+        [formId],
+      );
+      return Number(rows[0]?.n ?? 0);
+    },
+
     async getFormOverrides(formId) {
       const { rows } = await pool.query(`SELECT * FROM ${t('form_overrides')} WHERE form_id = $1`, [
         formId,
@@ -636,6 +678,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             'unique_key',
             'created_at',
             'updated_at',
+            'checked_in_at',
           ],
           dump.submissions.map((row) => [
             row.id,
@@ -648,6 +691,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             row.uniqueKey,
             row.createdAt,
             row.updatedAt,
+            row.checkedInAt ?? null,
           ]),
         );
         await tx.query(`DELETE FROM ${t('form_counters')}`);

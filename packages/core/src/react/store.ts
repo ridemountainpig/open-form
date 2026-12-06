@@ -14,6 +14,8 @@ export type FormState = {
   /** Bumped each time `formError` is set, so the alert announces a repeated message again. */
   alertCount: number;
   submissionId?: string;
+  /** The entry ticket the server issued, when the form sets `tickets`. */
+  ticket?: { code: string; name?: string; number?: number };
 };
 
 export type FormStore = {
