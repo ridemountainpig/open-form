@@ -4,6 +4,7 @@ import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import type { Metadata, Viewport } from 'next';
 import { Newsreader } from 'next/font/google';
+import Script from 'next/script';
 import { appName, description, siteUrl } from '@/lib/shared';
 
 const display = Newsreader({
@@ -13,6 +14,8 @@ const display = Newsreader({
   variable: '--font-newsreader',
   display: 'swap',
 });
+
+const gaId = 'G-PFLH1M7MMX';
 
 const title = `${appName} — open-source form framework for coding agents`;
 
@@ -85,6 +88,13 @@ export default function Layout({ children }: LayoutProps<'/'>) {
     >
       <body className="flex min-h-screen flex-col">
         <RootProvider>{children}</RootProvider>
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+          strategy="afterInteractive"
+        />
+        <Script id="ga" strategy="afterInteractive">
+          {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`}
+        </Script>
       </body>
     </html>
   );
