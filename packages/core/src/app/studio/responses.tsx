@@ -186,6 +186,8 @@ export function Responses() {
     refresh: REFRESH_MS,
   });
   const items = page.data?.items ?? [];
+  // Only once a response on this page came from a `?source=` link, so other forms keep their columns.
+  const showSource = items.some((item) => item.source);
   const allColumns = page.data?.columns ?? [];
   const submitted: FilterProperty = { label: t('responses.submitted') };
   const properties: FilterProperty[] = [
@@ -532,6 +534,7 @@ export function Responses() {
                         </button>
                         <span title={fullDate(item.createdAt, t.locale)}>
                           {timeAgo(item.createdAt, t.locale)}
+                          {item.source && <span> · {item.source}</span>}
                         </span>
                       </div>
                       <p className="mt-0.5 truncate text-sm font-medium">{lead ?? '—'}</p>
@@ -576,6 +579,11 @@ export function Responses() {
                       onFilter={addFilter}
                     />
                   </th>
+                  {showSource && (
+                    <th scope="col" className="py-2.5 pr-4 font-medium whitespace-nowrap">
+                      {t('responses.sourceColumn')}
+                    </th>
+                  )}
                   {columns.map((c) => (
                     <th key={c.key} scope="col" className="py-1.5 pr-4 font-medium">
                       <ColumnMenu
@@ -645,6 +653,15 @@ export function Responses() {
                     >
                       {timeAgo(item.createdAt, t.locale)}
                     </td>
+                    {showSource && (
+                      <td className="max-w-40 truncate py-2.5 pr-4">
+                        {item.source ? (
+                          <span className="font-mono text-xs">{item.source}</span>
+                        ) : (
+                          <span className="text-zinc-300 dark:text-zinc-700">—</span>
+                        )}
+                      </td>
+                    )}
                     {columns.map((c) => (
                       <td key={c.key} className="max-w-56 truncate py-2.5 pr-4">
                         {formatValue(item.data[c.key], fields.get(c.key), yesNo) || (

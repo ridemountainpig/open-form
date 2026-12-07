@@ -175,8 +175,9 @@ one link per poster, table card, story or group chat, such as
 it; there's nothing to configure. `utm_source` works too, for links already
 tagged for other analytics.
 
-The response keeps the source, and Studio shows it next to the response's
-date. Exports add a **Source** column once a response has one, and webhooks
+The response keeps the source. Studio's Responses table adds a **Source**
+column once a response on the page has one, and each response shows it next to
+its date. Exports add a **Source** column once a response has one, and webhooks
 send it as `submission.source`. A source is letters, digits, `-`, `_` and `.`,
 starting with a letter or digit, up to 64 characters, stored in lowercase so `IG` and `ig` count as one; any
 other value is ignored and the response is still saved. Like everything in a
