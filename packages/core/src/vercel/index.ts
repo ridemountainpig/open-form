@@ -16,6 +16,7 @@ import { type OpenFormConfig, studioProblem } from '../schema/index.ts';
 import {
   adminPasswordProblem,
   createOpenFormHandler,
+  emailTransportFromEnv,
   type OpenFormHandler,
   type StorageAdapter,
 } from '../server/index.ts';
@@ -138,6 +139,7 @@ export function createOpenFormApp(opts: OpenFormAppOptions = {}): OpenFormApp {
       adminAuth: adminPassword ? { password: adminPassword } : undefined,
       publicStudio: publicStudio ? 'read-only' : undefined,
       webhookSecret: process.env.OPEN_FORM_WEBHOOK_SECRET || undefined,
+      emailTransport: emailTransportFromEnv(process.env),
       turnstileSecret: process.env.OPEN_FORM_TURNSTILE_SECRET || undefined,
       turnstileSiteKey: process.env.OPEN_FORM_TURNSTILE_SITE_KEY || undefined,
       waitUntil: opts.waitUntil,

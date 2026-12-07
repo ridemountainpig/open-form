@@ -242,6 +242,7 @@ export const handler = createOpenFormHandler({
     clientAddress: { type: '(request: Request) => string | undefined', description: 'The client IP, for rate limits and sign-in attempts. IPv6 addresses count per /64. Without it, every visitor counts as one: all of them share each form’s rate limit and the sign-in limit.' },
     secureCookies: { type: 'boolean', description: 'Always mark cookies Secure. Without it they are Secure when the request URL or the page’s Origin is https.' },
     webhookSecret: { type: 'string', description: 'Signs webhook deliveries. Usually OPEN_FORM_WEBHOOK_SECRET.' },
+    emailTransport: { type: 'EmailTransport', description: 'Sends config.email. Usually emailTransportFromEnv(process.env): Resend with OPEN_FORM_RESEND_API_KEY, or Cloudflare Email Service with OPEN_FORM_CLOUDFLARE_ACCOUNT_ID and OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN.' },
     turnstileSecret: { type: 'string', description: 'Verifies Cloudflare Turnstile tokens for forms with protection.turnstile. Usually OPEN_FORM_TURNSTILE_SECRET. Without it those forms refuse responses.' },
     turnstileSiteKey: { type: 'string', description: 'The site key for protection.turnstile: true and Studio’s Turnstile switch. Usually OPEN_FORM_TURNSTILE_SITE_KEY. Studio can switch Turnstile on only with it and turnstileSecret.' },
     turnstileTestKeys: { type: 'boolean', default: 'false', description: 'Without turnstileSecret, use Cloudflare’s always-pass test site key and secret instead of the configured ones. open-form dev sets it.' },

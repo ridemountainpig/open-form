@@ -222,7 +222,7 @@ Some requests sound like ordinary form features but have no built-in support. Wh
 | **File upload** (CV, photo, receipt) | There is no file field yet (planned), and a submission body is capped at 256 KB. | A `<Url>` field for a shared link (Google Drive, Dropbox, a portfolio), with a `description` saying the link must be viewable. Never base64 a file into a custom field. |
 | **A quiz that scores itself**, shows correct answers or stores a score | Everything in the form's code ships to the browser: correct answers written in the form can be read from the page source. Responses store the raw answers only, never a computed score. | For practice or fun quizzes, scoring in `<Success>` is fine; say the answers are visible to anyone who looks. For anything that counts, collect the answers only, score them after exporting the responses, and limit retakes with `uniqueBy`: `'email'` needs a required `<Email name="email">` on a step everyone sees (blank or hidden answers aren't limited); `'device'` needs no field but is only a cookie. |
 | **Repeating groups** ("name and diet for each guest", "add another item") | There is no repeater; every field is declared up front. | Ask for a count with a `RadioGroup` of `'0'`…`'N'` (a sensible maximum the user confirms), then one set of fields per position, each in its own `<When>` gated on the counts that include it: with up to 3 guests, `guest1Name` inside `<When field="guests" in={['1', '2', '3']}>`, `guest2Name` inside `in={['2', '3']}`, `guest3Name` inside `in={['3']}`. Lowering the count drops the hidden answers on the server. |
-| **Email to the respondent** (confirmation, receipt) | The form doesn't send email. | A `webhooks` entry in `open-form.config.ts` to their email tool or Zapier, plus success copy that says what to expect. |
+| **Email to the respondent** (confirmation, receipt) | Not in the form itself. | An `email` entry in `open-form.config.ts` (see *Sending email* below), plus success copy that says an email is on its way. |
 | **Sign-in, payments, editing a response after submitting** | Not part of Open Form. | Say so, and suggest collecting what's needed (an email, an order number) and handling the rest outside the form. |
 
 Write these down at hand-off too, under the assumptions.
@@ -328,6 +328,27 @@ export default defineConfig({
 ```
 
 Each new response is POSTed as `{ type: 'submission.created', timestamp, data: { form, submission } }`, signed in the [Standard Webhooks](https://www.standardwebhooks.com) format when `OPEN_FORM_WEBHOOK_SECRET` is set (`whsec_…` works with the `standardwebhooks` libraries), and retried for about 13 minutes on failure. Tell the user to set the URL and secret as environment variables; never hard-code a secret URL.
+
+### Sending email (confirmation, organizer notice)
+
+"Email them a confirmation" / "email me each new signup" goes in **`open-form.config.ts`** too:
+
+```ts
+export default defineConfig({
+  email: {
+    from: 'Meetup <rsvp@example.com>',            // a domain verified with the provider
+    messages: [
+      { to: 'host@example.com', replyTo: { field: 'email' }, forms: ['meetup'] },  // notice, every answer
+      { to: { field: 'email' }, forms: ['meetup'] },                               // confirmation
+    ],
+  },
+});
+```
+
+- `{ field: 'email' }` must name an `<Email>` field of the form; make it `required` when the confirmation matters.
+- The default confirmation is a short thank-you *without* the answers (anyone can type any address). To include them, write `text: ({ answersText }) => …` on purpose. `subject`/`text` take a string or a function of `{ form, submission, answersText }`; `html` is a function and must escape answers.
+- Tell the user to set `OPEN_FORM_RESEND_API_KEY` (Resend), or `OPEN_FORM_CLOUDFLARE_ACCOUNT_ID` + `OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN` (Cloudflare Email Service), on the server. Without a key nothing is sent.
+- Success copy may then say "We've emailed you a confirmation"; never promise email when there is no `email` entry.
 
 ### Putting a form on another site (embed)
 

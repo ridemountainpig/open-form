@@ -126,6 +126,48 @@ export type WebhookConfig = {
   forms?: string[];
 };
 
+/** An address from an answer: `{ field: 'email' }`, an email field of the form. */
+export type EmailFieldRef = { field: string };
+
+/** What an email's subject and body are written from. */
+export type EmailContext = {
+  form: { id: string; title?: string };
+  submission: {
+    id: string;
+    number: number;
+    createdAt: string;
+    locale: string | null;
+    data: Record<string, unknown>;
+  };
+  /** Every answer as `Label: value` lines, in the form's order. */
+  answersText: string;
+};
+
+export type EmailText = string | ((ctx: EmailContext) => string);
+
+export type EmailMessageConfig = {
+  /** Only these forms. Default: every form. */
+  forms?: string[];
+  /**
+   * Fixed addresses (the organizer), or `{ field: 'email' }` to write to the
+   * respondent at the address they entered.
+   */
+  to: string | string[] | EmailFieldRef;
+  /** Default: `email.replyTo`. `{ field: 'email' }` lets the organizer reply to the respondent. */
+  replyTo?: string | EmailFieldRef;
+  /** Default: `email.from`. */
+  from?: string;
+  subject?: EmailText;
+  /**
+   * Plain-text body. Default: to fixed addresses, every answer; to a respondent,
+   * a thank-you without the answers, so the form can't be used to send
+   * strangers arbitrary text.
+   */
+  text?: EmailText;
+  /** HTML body, sent alongside `text`. Escape answers yourself. */
+  html?: (ctx: EmailContext) => string;
+};
+
 /** Project configuration: `open-form.config.ts`. */
 export type OpenFormConfig = {
   formsDir?: string;
@@ -161,6 +203,18 @@ export type OpenFormConfig = {
    * in the Standard Webhooks format (https://www.standardwebhooks.com).
    */
   webhooks?: WebhookConfig[];
+  /**
+   * Email for each new response: a confirmation to the respondent, a notice to
+   * the organizer. Sent through Resend (`OPEN_FORM_RESEND_API_KEY`) or
+   * Cloudflare Email Service (`OPEN_FORM_CLOUDFLARE_ACCOUNT_ID` and
+   * `OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN`).
+   */
+  email?: {
+    /** The sender, on a domain verified with the provider: `'Meetup <rsvp@example.com>'`. */
+    from: string;
+    replyTo?: string;
+    messages: EmailMessageConfig[];
+  };
   /** Show forms on other sites (`<script src="…/embed.js">` or an iframe). */
   embed?: {
     /**

@@ -20,6 +20,10 @@ export {
 } from './conditions.ts';
 export type {
   Duration,
+  EmailContext,
+  EmailFieldRef,
+  EmailMessageConfig,
+  EmailText,
   FormConfig,
   OpenFormConfig,
   ProtectionConfig,
@@ -166,6 +170,7 @@ export {
   CHOICE_TYPES,
   coerceValue,
   coerceValues,
+  isEmailAddress,
   patternProblem,
   resolveVisibleFields,
   runCustomValidator,

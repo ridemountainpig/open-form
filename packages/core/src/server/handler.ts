@@ -30,6 +30,7 @@ import type { CreateSubmissionResult, StorageAdapter, StoredOverrides } from '..
 import { isLoopbackHost, rateLimitSubject } from './address.ts';
 import { type AdminAuth, createAdminGate, sentOverHttps } from './admin.ts';
 import { checkTimingToken, createSigner, issueTimingToken, type Signer } from './crypto.ts';
+import { createEmailSender, type EmailTransport } from './emails.ts';
 import { responseColumns } from './export.ts';
 import { EXPORT_CONTENT_TYPES, exportFormResponses, schemaHistory } from './form-export.ts';
 import { TURNSTILE_TEST_SECRET, TURNSTILE_TEST_SITE_KEY, verifyTurnstile } from './turnstile.ts';
@@ -78,10 +79,14 @@ export type OpenFormHandlerOptions = {
   /** Signs webhook deliveries (`config.webhooks`). Usually `OPEN_FORM_WEBHOOK_SECRET`. */
   webhookSecret?: string;
   /**
-   * Keeps webhook deliveries alive after the response on platforms that stop
+   * Keeps webhook deliveries and emails alive after the response on platforms that stop
    * work once it's sent (Vercel's `waitUntil`, Next.js `after`, Workers' `ctx.waitUntil`).
    */
   waitUntil?: (promise: Promise<unknown>) => void;
+  /**
+   * Sends `config.email`. Usually from the environment: `emailTransportFromEnv(process.env)`.
+   */
+  emailTransport?: EmailTransport;
   /** Checks Turnstile tokens (`protection.turnstile`). Usually `OPEN_FORM_TURNSTILE_SECRET`. */
   turnstileSecret?: string;
   /** The site key for `protection.turnstile: true` and Studio's switch. Usually `OPEN_FORM_TURNSTILE_SITE_KEY`. */
@@ -312,6 +317,11 @@ export function createOpenFormHandler(opts: OpenFormHandlerOptions): OpenFormHan
       '[open-form] Webhooks are sent unsigned. Set OPEN_FORM_WEBHOOK_SECRET so receivers can verify them.',
     );
   }
+  const emails = createEmailSender({
+    email: opts.config?.email,
+    transport: opts.emailTransport,
+    locale: opts.config?.locale,
+  });
   let projectProtection: ReturnType<typeof resolveProtection>;
   try {
     projectProtection = resolveProtection(opts.config?.protection);
@@ -661,6 +671,8 @@ export function createOpenFormHandler(opts: OpenFormHandlerOptions): OpenFormHan
       },
     });
     opts.waitUntil?.(delivered);
+    const mailed = emails.send(def, submission);
+    opts.waitUntil?.(mailed);
     return respond(created);
   }
 

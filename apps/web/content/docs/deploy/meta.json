@@ -1,4 +1,14 @@
 {
   "title": "Deploy",
-  "pages": ["production", "docker", "railway", "postgres", "vercel", "nextjs", "embed", "webhooks"]
+  "pages": [
+    "production",
+    "docker",
+    "railway",
+    "postgres",
+    "vercel",
+    "nextjs",
+    "embed",
+    "webhooks",
+    "email"
+  ]
 }

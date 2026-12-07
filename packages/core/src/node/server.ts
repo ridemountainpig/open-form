@@ -8,6 +8,7 @@ import { type OpenFormConfig, studioProblem } from '../schema/index.ts';
 import {
   adminPasswordProblem,
   createOpenFormHandler,
+  emailTransportFromEnv,
   type FormDefinition,
   type FormRegistry,
   type OpenFormHandler,
@@ -236,6 +237,7 @@ export async function startServer(opts: StartServerOptions): Promise<StartedServ
     adminAuth: adminPassword ? { password: adminPassword } : undefined,
     publicStudio: publicStudio ? 'read-only' : undefined,
     webhookSecret: process.env.OPEN_FORM_WEBHOOK_SECRET || undefined,
+    emailTransport: emailTransportFromEnv(process.env),
     turnstileSecret: process.env.OPEN_FORM_TURNSTILE_SECRET || undefined,
     turnstileSiteKey: process.env.OPEN_FORM_TURNSTILE_SITE_KEY || undefined,
     clientAddress: (request) => {
