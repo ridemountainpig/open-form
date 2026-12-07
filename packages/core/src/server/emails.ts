@@ -229,10 +229,40 @@ export function answersText(schema: FormSchema, data: Record<string, unknown>): 
 }
 
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
-// A custom transport's reason could quote an address or an answer: only an
-// HTTP status with a machine code, or a fixed category, reaches the log.
-const LOGGABLE_REASON = /^(?:HTTP \d{3}(?: [a-z0-9_.]{1,80})?|timed out|unreachable)$/;
-const loggable = (reason: string) => (LOGGABLE_REASON.test(reason) ? reason : 'failed');
+// A transport's reason could quote an address or an answer, so the log only
+// gets a fixed category, an HTTP status, and a provider code it knows.
+const RESEND_CODES = new Set([
+  'application_error',
+  'concurrent_idempotent_requests',
+  'daily_quota_exceeded',
+  'internal_server_error',
+  'invalid_api_key',
+  'invalid_attachment',
+  'invalid_from_address',
+  'invalid_idempotency_key',
+  'invalid_idempotent_request',
+  'invalid_parameter',
+  'invalid_region',
+  'method_not_allowed',
+  'missing_api_key',
+  'missing_required_field',
+  'monthly_quota_exceeded',
+  'not_found',
+  'rate_limit_exceeded',
+  'restricted_api_key',
+  'security_error',
+  'validation_error',
+]);
+const CLOUDFLARE_CODE = /^email\.sending\.error(?:\.[a-z_]+){1,4}$/;
+function loggable(reason: string): string {
+  if (reason === 'timed out' || reason === 'unreachable') return reason;
+  const match = /^(HTTP \d{3})(?: (.+))?$/.exec(reason);
+  if (!match) return 'failed';
+  const [, status, code] = match;
+  return code && (RESEND_CODES.has(code) || CLOUDFLARE_CODE.test(code))
+    ? `${status} ${code}`
+    : (status as string);
+}
 
 export type EmailSender = {
   /** Settles once every email has been sent or given up on; never rejects. */

@@ -287,6 +287,7 @@ describe('emails for new responses', () => {
     'Recipient amy@example.com was rejected',
     'Diagnosis cancer',
     'HTTP 400 Diagnosis cancer',
+    'HTTP 400 cancer',
   ])("keeps a custom transport's free-text reason out of the log: %s", async (reason) => {
     const send = vi.fn(async () => ({ ok: false as const, retry: false, reason }));
     const sender = createEmailSender({
@@ -295,8 +296,21 @@ describe('emails for new responses', () => {
     });
     await sender.send({ id: 'rsvp', schema }, submission(data));
     const logged = warn.mock.calls.flat().join(' ');
-    expect(logged).toContain('(attempt 1/5): failed; giving up.');
-    expect(logged).not.toContain(reason);
+    expect(logged).toMatch(/\(attempt 1\/5\): (failed|HTTP 400); giving up\./);
+    expect(logged).not.toContain(reason.replace(/^HTTP 400 /, ''));
+  });
+
+  it.each([
+    'HTTP 422 validation_error',
+    'HTTP 403 email.sending.error.email.sender_not_configured',
+  ])('keeps a known provider code in the log: %s', async (reason) => {
+    const send = vi.fn(async () => ({ ok: false as const, retry: false, reason }));
+    const sender = createEmailSender({
+      transport: { name: 'Test', send },
+      email: { from: 'rsvp@example.com', messages: [{ to: 'host@example.com' }] },
+    });
+    await sender.send({ id: 'rsvp', schema }, submission(data));
+    expect(warn.mock.calls.flat().join(' ')).toContain(`(attempt 1/5): ${reason}; giving up.`);
   });
 
   it('notifies the organizer and confirms to the respondent', async () => {
