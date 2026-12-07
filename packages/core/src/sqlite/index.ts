@@ -6,6 +6,7 @@ import {
   type FormOverrides,
   type FormSchema,
   type FormValues,
+  isColumnSort,
   type ResponseSortKey,
   responseFilterTest,
   responseSortKey,
@@ -81,6 +82,7 @@ const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY,
      expires_at INTEGER NOT NULL
    );`,
+  'ALTER TABLE submissions ADD COLUMN source TEXT;',
 ];
 
 // node:sqlite still prints an ExperimentalWarning on Node 22. It is the whole
@@ -129,6 +131,7 @@ type SubmissionRow = {
   data: string;
   visitor_hash: string | null;
   locale: string | null;
+  source?: string | null;
   created_at: string;
 };
 
@@ -149,6 +152,7 @@ function toSubmission(row: SubmissionRow): StoredSubmission {
     data: JSON.parse(row.data) as FormValues,
     visitorHash: row.visitor_hash,
     locale: row.locale ?? null,
+    source: row.source ?? null,
     createdAt: row.created_at,
   };
 }
@@ -207,20 +211,24 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
   // Filters run the same JavaScript as every other adapter, so COUNT, LIMIT and
   // OFFSET still happen in SQL. Queries are synchronous: one filter at a time.
   let filtering: ((response: FilterableResponse) => boolean) | null = null;
-  db.function('open_form_filter', { directOnly: true }, (data, createdAt) => {
+  db.function('open_form_filter', { directOnly: true }, (data, createdAt, source) => {
     if (!filtering) return 1;
     try {
       const parsed = JSON.parse(String(data)) as FilterableResponse['data'];
-      return filtering({ data: parsed, createdAt: String(createdAt) }) ? 1 : 0;
+      const from = source === null ? null : String(source);
+      return filtering({ data: parsed, createdAt: String(createdAt), source: from }) ? 1 : 0;
     } catch {
       return 0;
     }
   });
-  let sorting: ((data: FilterableResponse['data']) => ResponseSortKey) | null = null;
-  db.function('open_form_sort_key', { directOnly: true }, (data) => {
+  let sorting:
+    | ((data: FilterableResponse['data'], source?: string | null) => ResponseSortKey)
+    | null = null;
+  db.function('open_form_sort_key', { directOnly: true }, (data, source) => {
     if (!sorting) return null;
     try {
-      return sorting(JSON.parse(String(data)) as FilterableResponse['data']);
+      const from = source === null ? null : String(source);
+      return sorting(JSON.parse(String(data)) as FilterableResponse['data'], from);
     } catch {
       return null;
     }
@@ -250,8 +258,8 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
     ),
     insert: db.prepare(
       `INSERT INTO submissions
-         (id, form_id, number, form_version_id, data, visitor_hash, locale, unique_key, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, form_id, number, form_version_id, data, visitor_hash, locale, source, unique_key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     get: db.prepare('SELECT * FROM submissions WHERE form_id = ? AND id = ?'),
     delete: db.prepare('DELETE FROM submissions WHERE form_id = ? AND id = ?'),
@@ -371,6 +379,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
           data: input.data,
           visitorHash: input.visitorHash ?? null,
           locale: input.locale ?? null,
+          source: input.source ?? null,
           createdAt: now,
         };
         stmt.insert.run(
@@ -381,6 +390,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
           JSON.stringify(submission.data),
           submission.visitorHash,
           submission.locale ?? null,
+          submission.source ?? null,
           input.uniqueKey ?? null,
           now,
           now,
@@ -414,13 +424,13 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
         params.push(`%${escapeLike(opts.search.trim())}%`);
       }
       const test = opts.filter ? responseFilterTest(opts.filter, opts.now) : null;
-      if (test) where.push('open_form_filter(data, created_at)');
+      if (test) where.push('open_form_filter(data, created_at, source)');
       const clause = where.join(' AND ');
       const order = (opts.sort?.direction ?? opts.order) === 'asc' ? 'ASC' : 'DESC';
-      const key = opts.sort?.field !== undefined ? responseSortKey(opts.sort) : null;
+      const key = opts.sort && isColumnSort(opts.sort) ? responseSortKey(opts.sort) : null;
       // Empty answers last either way; ties newest first, like the default order.
       const query = key
-        ? `SELECT * FROM (SELECT *, open_form_sort_key(data) AS sort_key FROM submissions WHERE ${clause})
+        ? `SELECT * FROM (SELECT *, open_form_sort_key(data, source) AS sort_key FROM submissions WHERE ${clause})
            ORDER BY sort_key IS NULL, sort_key ${order}, number DESC LIMIT ? OFFSET ?`
         : `SELECT * FROM submissions WHERE ${clause} ORDER BY number ${order} LIMIT ? OFFSET ?`;
       filtering = test;
@@ -562,6 +572,7 @@ export async function createSqliteStorage(opts: SqliteStorageOptions): Promise<S
             JSON.stringify(row.data),
             row.visitorHash,
             row.locale ?? null,
+            row.source ?? null,
             row.uniqueKey,
             row.createdAt,
             row.updatedAt,

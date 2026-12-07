@@ -433,6 +433,48 @@ describe('languages', () => {
   });
 });
 
+describe('sources', () => {
+  it('records the channel a link named and exports it as a Source column', async () => {
+    const handler = makeHandler();
+    expect((await handler(post(alex, { source: ' Poster-1F ' }))).status).toBe(201);
+    const ben = { ...alex, email: 'ben@example.com' };
+    expect((await handler(post(ben, { source: 'not a source!' }))).status).toBe(201);
+    const page = await storage.listSubmissions('meetup', { order: 'asc' });
+    expect(page.items.map((s) => s.source)).toEqual(['poster-1f', null]);
+
+    const csv = await (
+      await handler(new Request(`${ORIGIN}/api/forms/meetup/export?format=csv`))
+    ).text();
+    expect(csv).toContain('#,Submitted at (UTC),Source,Name');
+    expect(csv).toMatch(/\r\n1,[^,]+,poster-1f,Alex,/);
+    expect(csv).toMatch(/\r\n2,[^,]+,,Alex,/);
+  });
+
+  it('tells a question labeled Source apart from the Source column', async () => {
+    const handler = makeHandler();
+    expect((await handler(post(alex, { source: 'poster' }))).status).toBe(201);
+    await storage.ensureFormVersion('meetup', 'old', {
+      id: 'meetup',
+      pages: [],
+      fields: [{ name: 'heard', label: 'Source', type: 'text', when: [] }],
+    } as never);
+    const csv = await (
+      await handler(new Request(`${ORIGIN}/api/forms/meetup/export?format=csv`))
+    ).text();
+    expect(csv).toContain(',Source,');
+    expect(csv).toContain('Source (heard)');
+  });
+
+  it('leaves the Source column out when no response has one', async () => {
+    const handler = makeHandler();
+    expect((await handler(post(alex))).status).toBe(201);
+    const csv = await (
+      await handler(new Request(`${ORIGIN}/api/forms/meetup/export?format=csv`))
+    ).text();
+    expect(csv).toContain('#,Submitted at (UTC),Name');
+  });
+});
+
 describe('admin endpoints', () => {
   it('lists, pages, searches, exports and deletes responses', async () => {
     const handle = makeHandler();

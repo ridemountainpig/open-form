@@ -1,5 +1,10 @@
 import { ADD, PACKAGE_MANAGERS } from '../cli/package-managers.ts';
-import type { FormOverrides, FormSchema, FormValues } from '../schema/index.ts';
+import {
+  type FormOverrides,
+  type FormSchema,
+  type FormValues,
+  isColumnSort,
+} from '../schema/index.ts';
 import { countersFor, planVersions, RESTORE_NOT_EMPTY } from '../storage/dump.ts';
 import type {
   CreateSubmissionResult,
@@ -92,6 +97,7 @@ const MIGRATIONS: Array<(s: string) => string[]> = [
        expires_at BIGINT NOT NULL
      )`,
   ],
+  (s) => [`ALTER TABLE ${s}.submissions ADD COLUMN source TEXT`],
 ];
 
 const LOCAL_HOSTS = new Set(['', 'localhost', '127.0.0.1', '[::1]', '::1']);
@@ -195,6 +201,7 @@ function toSubmission(row: Record<string, unknown>): StoredSubmission {
     data: json<FormValues>(row.data),
     visitorHash: (row.visitor_hash as string | null) ?? null,
     locale: (row.locale as string | null) ?? null,
+    source: (row.source as string | null) ?? null,
     createdAt: row.created_at as string,
   };
 }
@@ -369,12 +376,13 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             data: input.data,
             visitorHash: input.visitorHash ?? null,
             locale: input.locale ?? null,
+            source: input.source ?? null,
             createdAt: now,
           };
           await tx.query(
             `INSERT INTO ${t('submissions')}
-               (id, form_id, number, form_version_id, data, visitor_hash, locale, unique_key, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+               (id, form_id, number, form_version_id, data, visitor_hash, locale, source, unique_key, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
             [
               submission.id,
               submission.formId,
@@ -383,6 +391,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
               JSON.stringify(submission.data),
               submission.visitorHash,
               submission.locale,
+              submission.source,
               input.uniqueKey ?? null,
               now,
             ],
@@ -421,7 +430,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
       }
       const clause = where.join(' AND ');
       // Filters and column sorts run the same JavaScript as every other adapter.
-      if (opts.filter || opts.sort?.field !== undefined) {
+      if (opts.filter || isColumnSort(opts.sort)) {
         const { rows } = await pool.query(
           `SELECT * FROM ${t('submissions')} WHERE ${clause} ORDER BY number DESC`,
           params,
@@ -633,6 +642,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             'data',
             'visitor_hash',
             'locale',
+            'source',
             'unique_key',
             'created_at',
             'updated_at',
@@ -645,6 +655,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
             JSON.stringify(row.data),
             row.visitorHash,
             row.locale ?? null,
+            row.source ?? null,
             row.uniqueKey,
             row.createdAt,
             row.updatedAt,

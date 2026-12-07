@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   compareResponseSortKeys,
+  isColumnSort,
   parseResponseSort,
   type ResponseSort,
   responseSortKey,
@@ -78,5 +79,20 @@ describe('parseResponseSort', () => {
     [{ field: 'a', direction: 'asc', values: 'x' }, /values/],
   ])('rejects %j', (input, message) => {
     expect(() => parseResponseSort(input)).toThrow(message);
+  });
+});
+
+describe('sorting by source', () => {
+  it('keys responses by their source, empty ones last', () => {
+    const key = responseSortKey({ meta: 'source', direction: 'asc' });
+    expect(key({ source: 'answer' }, 'poster')).toBe('poster');
+    expect(key({ source: 'answer' }, null)).toBeNull();
+  });
+
+  it('refuses a meta sort that also names a field or another meta', () => {
+    expect(() => parseResponseSort({ meta: 'source', field: 'x', direction: 'asc' })).toThrow();
+    expect(() => parseResponseSort({ meta: 'locale', direction: 'asc' })).toThrow();
+    expect(isColumnSort({ meta: 'source', direction: 'asc' })).toBe(true);
+    expect(isColumnSort({ direction: 'asc' })).toBe(false);
   });
 });

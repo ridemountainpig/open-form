@@ -285,6 +285,8 @@ defineForm({
 });
 ```
 
+To learn which poster, table card, story or group chat brought each response, share one link per channel with `?source=`: `/f/<id>?source=poster-1f`. Every form takes it with no config and no hidden field to add; the response keeps it, Studio shows it, and exports add a **Source** column. Letters, digits, `-`, `_`, `.`, starting with a letter or digit, stored lowercase and at most 64 characters once lowercased.
+
 Only add what the user asked for; defaults are sensible. Suggest `turnstile` when the user worries about bots or spam getting through; it can also be switched on per form in Studio's Settings. The site key is public, and the secret key goes in `OPEN_FORM_TURNSTILE_SECRET`, never in code.
 
 Everything under `forms/` ships to the browser, unpublished forms and `validate` functions included. Never put secrets there: no API keys, and no lists respondents shouldn't read, like valid promo or invite codes. Check those on your own server instead.

@@ -50,8 +50,10 @@ import {
   type FilterProperty,
   filterQuery,
   newRule,
+  propertyRef,
   readyCount,
   SortChip,
+  sameProperty,
   sortQuery,
 } from './response-filters.tsx';
 import { useReadOnly } from './session.tsx';
@@ -186,13 +188,27 @@ export function Responses() {
     refresh: REFRESH_MS,
   });
   const items = page.data?.items ?? [];
+  // Only once a response on this page came from a `?source=` link (or the table is
+  // sorted or filtered on it), so other forms keep their columns.
+  const showSource =
+    items.some((item) => item.source) ||
+    sort?.meta === 'source' ||
+    filterDraft.rules.some((rule) => rule.meta === 'source');
   const allColumns = page.data?.columns ?? [];
   const submitted: FilterProperty = { label: t('responses.submitted') };
+  const sourceLabel = t('responses.sourceColumn');
+  const source: FilterProperty = { meta: 'source', label: sourceLabel };
+  // A question labeled like the Source column is told apart by its name, as in exports.
+  const headerOf = (c: { key: string; header: string }) =>
+    showSource && c.header.toLowerCase() === sourceLabel.toLowerCase()
+      ? `${c.header} (${c.key})`
+      : c.header;
   const properties: FilterProperty[] = [
     submitted,
+    ...(showSource ? [source] : []),
     ...allColumns.map((c) => ({
       field: c.key,
-      label: c.header,
+      label: headerOf(c),
       type: c.type ?? fields.get(c.key)?.type,
       options: fields.get(c.key)?.options,
     })),
@@ -371,7 +387,7 @@ export function Responses() {
           <Dropdown
             label={t('sort.label')}
             showLabel
-            value={sort ? String(properties.findIndex((p) => p.field === sort.field)) : 'newest'}
+            value={sort ? String(properties.findIndex((p) => sameProperty(p, sort))) : 'newest'}
             options={[
               { value: 'newest', label: t('sort.newest') },
               ...properties.map((p, index) => ({ value: String(index), label: p.label })),
@@ -381,10 +397,7 @@ export function Responses() {
               setSort(
                 value === 'newest' || !property
                   ? null
-                  : {
-                      ...(property.field !== undefined && { field: property.field }),
-                      direction: 'asc',
-                    },
+                  : { ...propertyRef(property), direction: 'asc' },
               );
             }}
           />
@@ -530,8 +543,12 @@ export function Responses() {
                         >
                           #{item.number}
                         </button>
-                        <span title={fullDate(item.createdAt, t.locale)}>
+                        <span
+                          className="min-w-0 truncate"
+                          title={fullDate(item.createdAt, t.locale)}
+                        >
                           {timeAgo(item.createdAt, t.locale)}
+                          {item.source && <span> · {item.source}</span>}
                         </span>
                       </div>
                       <p className="mt-0.5 truncate text-sm font-medium">{lead ?? '—'}</p>
@@ -576,13 +593,23 @@ export function Responses() {
                       onFilter={addFilter}
                     />
                   </th>
+                  {showSource && (
+                    <th scope="col" className="py-1.5 pr-4 font-medium">
+                      <ColumnMenu
+                        property={source}
+                        sort={sort}
+                        onSort={setSort}
+                        onFilter={addFilter}
+                      />
+                    </th>
+                  )}
                   {columns.map((c) => (
                     <th key={c.key} scope="col" className="py-1.5 pr-4 font-medium">
                       <ColumnMenu
                         property={
                           properties.find((p) => p.field === c.key) ?? {
                             field: c.key,
-                            label: c.header,
+                            label: headerOf(c),
                           }
                         }
                         sort={sort}
@@ -645,6 +672,15 @@ export function Responses() {
                     >
                       {timeAgo(item.createdAt, t.locale)}
                     </td>
+                    {showSource && (
+                      <td className="max-w-40 truncate py-2.5 pr-4">
+                        {item.source ? (
+                          <span className="font-mono text-xs">{item.source}</span>
+                        ) : (
+                          <span className="text-zinc-300 dark:text-zinc-700">—</span>
+                        )}
+                      </td>
+                    )}
                     {columns.map((c) => (
                       <td key={c.key} className="max-w-56 truncate py-2.5 pr-4">
                         {formatValue(item.data[c.key], fields.get(c.key), yesNo) || (
@@ -870,7 +906,7 @@ function ResponseDrawer({
         className="studio-drawer relative flex h-full w-full max-w-md flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-          <div>
+          <div className="min-w-0">
             <h2 id="response-title" className="text-base font-semibold tracking-tight">
               {submission
                 ? t('responses.title', { n: submission.number })
@@ -881,6 +917,12 @@ function ResponseDrawer({
                 {fullDate(submission.createdAt, t.locale)}
                 {submission.locale && isLocale(submission.locale) && (
                   <span> · {LOCALE_NAMES[submission.locale]}</span>
+                )}
+                {submission.source && (
+                  <span className="break-all">
+                    {' '}
+                    · {t('responses.source', { source: submission.source })}
+                  </span>
                 )}
                 {data?.version && <span className="font-mono"> · v{data.version}</span>}
               </p>

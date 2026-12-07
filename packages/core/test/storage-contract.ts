@@ -146,6 +146,47 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
       await storage.close();
     });
 
+    it('sorts and filters by the link source, apart from an answer named source', async () => {
+      const storage = await open();
+      const version = await storage.ensureFormVersion('f', 'v1', {
+        id: 'f',
+        pages: [],
+        fields: [],
+      });
+      const add = (name: string, source: string | null) =>
+        storage.createSubmission({
+          formId: 'f',
+          formVersionId: version.id,
+          data: { name, source: 'friend' },
+          source,
+        });
+      await add('Amy', 'poster-1f');
+      await add('Ben', null);
+      await add('Cleo', 'ig-story');
+      const names = async (opts: Parameters<StorageAdapter['listSubmissions']>[1]) =>
+        (await storage.listSubmissions('f', opts)).items.map((s) => s.data.name);
+      expect(await names({ sort: { meta: 'source', direction: 'asc' } })).toEqual([
+        'Cleo',
+        'Amy',
+        'Ben',
+      ]);
+      expect(await names({ sort: { meta: 'source', direction: 'desc' } })).toEqual([
+        'Amy',
+        'Cleo',
+        'Ben',
+      ]);
+      expect(
+        await names({ filter: { rules: [{ meta: 'source', op: 'is', value: 'poster-1f' }] } }),
+      ).toEqual(['Amy']);
+      expect(await names({ filter: { rules: [{ meta: 'source', op: 'empty' }] } })).toEqual([
+        'Ben',
+      ]);
+      expect(
+        await names({ filter: { rules: [{ field: 'source', op: 'is', value: 'poster-1f' }] } }),
+      ).toEqual([]);
+      await storage.close();
+    });
+
     it('keeps one version per form and version string', async () => {
       const storage = await open();
       const schema = { id: 'f', pages: [], fields: [] };
@@ -176,12 +217,18 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
         data,
         visitorHash: 'visitor',
         locale: 'zh-TW',
+        source: 'poster-1f',
       });
       if (!created.ok) throw new Error('not created');
       const stored = await storage.getSubmission('f', created.submission.id);
       expect(stored).toEqual(created.submission);
       expect(Object.keys(stored?.data ?? {})).toEqual(Object.keys(data));
-      expect(stored).toMatchObject({ number: 1, visitorHash: 'visitor', locale: 'zh-TW' });
+      expect(stored).toMatchObject({
+        number: 1,
+        visitorHash: 'visitor',
+        locale: 'zh-TW',
+        source: 'poster-1f',
+      });
       expect(await storage.getSubmission('other', created.submission.id)).toBeNull();
       await storage.close();
     });
@@ -268,6 +315,7 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
         data: { email: 'amy@example.com', b: 2, a: 1 },
         uniqueKey: 'email:amy@example.com',
         locale: 'zh-TW',
+        source: 'ig-story',
       });
       const dropped = await submit(source, { email: 'ben@example.com' });
       await source.deleteSubmission('f', dropped.id);

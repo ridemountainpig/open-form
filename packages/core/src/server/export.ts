@@ -93,20 +93,59 @@ export function submittedAtText(createdAt: string, timeZone: string): string {
   return `${c.year}-${pad(c.month)}-${pad(c.day)} ${pad(c.hour)}:${pad(c.minute)}:${pad(c.second)}`;
 }
 
+export type ExportMetaOptions = {
+  language?: boolean;
+  /** Add a "Source" column with the channel each response's link named. */
+  source?: boolean;
+  /** IANA time zone the "Submitted at" column is shown in. Default UTC. */
+  timeZone?: string;
+};
+
+/** Headers of the columns before the answers. */
+export function metaHeaders(opts: ExportMetaOptions, timeZone: string): string[] {
+  return [
+    '#',
+    `Submitted at (${timeZone})`,
+    ...(opts.language ? ['Language'] : []),
+    ...(opts.source ? ['Source'] : []),
+  ];
+}
+
+/**
+ * Every header of a table: the columns before the answers, then each field's,
+ * with a field whose header matches one of those (a question labeled "Source")
+ * written as `label (name)` so the two can't be confused.
+ */
+export function tableHeaders(
+  columns: readonly ExportColumn[],
+  opts: ExportMetaOptions,
+  timeZone: string,
+): string[] {
+  const meta = metaHeaders(opts, timeZone);
+  const taken = new Set(meta.map((h) => h.toLowerCase()));
+  return [
+    ...meta,
+    ...columns.map((c) =>
+      taken.has(c.header.toLowerCase()) ? `${c.header} (${c.key})` : c.header,
+    ),
+  ];
+}
+
 export function toCsv(
   columns: readonly ExportColumn[],
   rows: readonly StoredSubmission[],
-  opts: { language?: boolean; timeZone?: string } = {},
+  opts: ExportMetaOptions = {},
 ): string {
   const timeZone = opts.timeZone ?? DEFAULT_TIME_ZONE;
-  const meta = ['#', `Submitted at (${timeZone})`, ...(opts.language ? ['Language'] : [])];
-  const header = [...meta, ...columns.map((c) => c.header)];
+  const header = tableHeaders(columns, opts, timeZone);
   const lines = [header.map(csvCell).join(',')];
   for (const row of rows) {
-    const submitted = submittedAtText(row.createdAt, timeZone);
-    const cells = opts.language
-      ? [row.number, submitted, localeName(row.locale)]
-      : [row.number, submitted];
+    const cells = [
+      row.number,
+      submittedAtText(row.createdAt, timeZone),
+      ...(opts.language ? [localeName(row.locale)] : []),
+      ...(opts.source ? [row.source ?? ''] : []),
+    ];
     lines.push([...cells, ...columns.map((c) => row.data[c.key])].map(csvCell).join(','));
   }
   // BOM so Excel opens UTF-8 (CJK, accents) correctly.
@@ -119,6 +158,7 @@ export function toJsonExport(rows: readonly StoredSubmission[]) {
     number: row.number,
     submittedAt: row.createdAt,
     ...(row.locale ? { locale: row.locale } : {}),
+    ...(row.source ? { source: row.source } : {}),
     data: row.data,
   }));
 }

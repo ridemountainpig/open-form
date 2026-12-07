@@ -801,6 +801,7 @@ function InteractiveForm({
           token: runtime.token,
           hp: honeypotRef.current?.value ?? '',
           visitor: visitorId(),
+          ...(runtime.source ? { source: runtime.source } : {}),
           ...(turnstile ? { turnstile } : {}),
         }),
       });

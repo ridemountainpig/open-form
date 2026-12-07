@@ -1,4 +1,9 @@
-import { compareResponseSortKeys, responseFilterTest, responseSortKey } from '../schema/index.ts';
+import {
+  compareResponseSortKeys,
+  isColumnSort,
+  responseFilterTest,
+  responseSortKey,
+} from '../schema/index.ts';
 import type { ListSubmissionsOptions, StoredSubmission } from './types.ts';
 
 /**
@@ -11,9 +16,9 @@ export function pageSubmissions<T extends StoredSubmission>(
 ): { items: T[]; total: number } {
   let selected = opts.filter ? rows.filter(responseFilterTest(opts.filter, opts.now)) : rows;
   const direction = opts.sort?.direction ?? opts.order ?? 'desc';
-  if (opts.sort?.field !== undefined) {
+  if (opts.sort && isColumnSort(opts.sort)) {
     const key = responseSortKey(opts.sort);
-    const keyed = selected.map((row) => ({ row, key: key(row.data) }));
+    const keyed = selected.map((row) => ({ row, key: key(row.data, row.source) }));
     keyed.sort(
       (a, b) => compareResponseSortKeys(a.key, b.key, direction) || b.row.number - a.row.number,
     );

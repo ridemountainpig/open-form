@@ -81,6 +81,8 @@ export function responseFilterValueKind(op: ResponseFilterOp): ResponseFilterVal
 export type ResponseFilterRule = {
   /** The answer to test. Without it, the rule tests when the response was submitted. */
   field?: string;
+  /** Test something recorded with the response instead of an answer: the link's `source`. */
+  meta?: 'source';
   op: ResponseFilterOp;
   /** Text, a number, a `YYYY-MM-DD` day, or the number of days for `pastDays`. */
   value?: string | number;
@@ -114,6 +116,19 @@ const SUBMITTED_OPS = new Set<ResponseFilterOp>([
   'pastDays',
 ]);
 
+const SOURCE_OPS = new Set<ResponseFilterOp>([
+  'contains',
+  'notContains',
+  'is',
+  'isNot',
+  'startsWith',
+  'endsWith',
+  'anyOf',
+  'noneOf',
+  'empty',
+  'notEmpty',
+]);
+
 function isDay(value: unknown): value is string {
   if (typeof value !== 'string' || value.length !== 10) return false;
   const match = DAY_RE.exec(value);
@@ -126,7 +141,12 @@ function isDay(value: unknown): value is string {
 /** Why a rule can't run (unfinished in Studio, or malformed), or undefined when it can. */
 export function responseFilterRuleProblem(rule: ResponseFilterRule): string | undefined {
   if (!RESPONSE_FILTER_OPS.includes(rule.op)) return `unknown operator ${JSON.stringify(rule.op)}`;
-  if (rule.field === undefined) {
+  if (rule.meta !== undefined) {
+    if (rule.meta !== 'source' || rule.field !== undefined) {
+      return 'meta must be "source", without a field';
+    }
+    if (!SOURCE_OPS.has(rule.op)) return `${rule.op} doesn't apply to the source`;
+  } else if (rule.field === undefined) {
     if (!SUBMITTED_OPS.has(rule.op)) return `${rule.op} doesn't apply to the submission time`;
   } else if (typeof rule.field !== 'string' || !rule.field || rule.field.length > MAX_TEXT) {
     return 'field must be a field name';
@@ -184,8 +204,8 @@ export function parseResponseFilter(input: unknown): ResponseFilter {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new Error(`rule ${index + 1} must be an object`);
     }
-    const { field, op, value, values, to } = raw as Record<string, unknown>;
-    const rule = { field, op, value, values, to } as ResponseFilterRule;
+    const { field, meta, op, value, values, to } = raw as Record<string, unknown>;
+    const rule = { field, meta, op, value, values, to } as ResponseFilterRule;
     const problem = responseFilterRuleProblem(rule);
     if (problem) throw new Error(`rule ${index + 1}: ${problem}`);
     return Object.fromEntries(
@@ -199,7 +219,11 @@ export function parseResponseFilter(input: unknown): ResponseFilter {
   };
 }
 
-export type FilterableResponse = { data: Record<string, unknown>; createdAt: string };
+export type FilterableResponse = {
+  data: Record<string, unknown>;
+  createdAt: string;
+  source?: string | null;
+};
 
 /** Strings and numbers anywhere in an answer: a choice list's items, a custom field's parts. */
 export function answerTexts(value: unknown, out: string[] = [], depth = 0): string[] {
@@ -232,8 +256,10 @@ function dayStart(day: string, timeZone: string, plusDays = 0): number {
 
 type Test = (response: FilterableResponse) => boolean;
 
-function answerTest(rule: ResponseFilterRule & { field: string }): Test {
-  const field = rule.field;
+function answerTest(
+  rule: ResponseFilterRule,
+  read: (response: FilterableResponse) => unknown,
+): Test {
   const text = typeof rule.value === 'string' ? rule.value.trim().toLowerCase() : '';
   const textTest = (pass: (atom: string) => boolean) => (answer: unknown) =>
     answerTexts(answer).some((atom) => pass(atom.toLowerCase()));
@@ -280,7 +306,7 @@ function answerTest(rule: ResponseFilterRule & { field: string }): Test {
     notEmpty: (a) => isFilled(a),
   };
   const test = tests[rule.op];
-  return (response) => test(ownValue(response.data, field));
+  return (response) => test(read(response));
 }
 
 function submittedTest(rule: ResponseFilterRule, timeZone: string, now: number): Test {
@@ -325,9 +351,11 @@ export function responseFilterTest(
 ): (response: FilterableResponse) => boolean {
   const { rules, match, timeZone = 'UTC' } = parseResponseFilter(filter);
   const tests = rules.map((rule) =>
-    rule.field === undefined
-      ? submittedTest(rule, timeZone, now)
-      : answerTest(rule as ResponseFilterRule & { field: string }),
+    rule.meta === 'source'
+      ? answerTest(rule, (response) => response.source ?? undefined)
+      : rule.field === undefined
+        ? submittedTest(rule, timeZone, now)
+        : answerTest(rule, (response) => ownValue(response.data, rule.field as string)),
   );
   if (tests.length === 0) return () => true;
   return match === 'any'

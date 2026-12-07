@@ -67,6 +67,7 @@ export type Submission = {
   formVersionId: string;
   data: FormValues;
   locale?: string | null;
+  source?: string | null;
   createdAt: string;
 };
 
