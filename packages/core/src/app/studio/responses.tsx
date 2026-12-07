@@ -543,7 +543,10 @@ export function Responses() {
                         >
                           #{item.number}
                         </button>
-                        <span title={fullDate(item.createdAt, t.locale)}>
+                        <span
+                          className="min-w-0 truncate"
+                          title={fullDate(item.createdAt, t.locale)}
+                        >
                           {timeAgo(item.createdAt, t.locale)}
                           {item.source && <span> · {item.source}</span>}
                         </span>
@@ -903,7 +906,7 @@ function ResponseDrawer({
         className="studio-drawer relative flex h-full w-full max-w-md flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-          <div>
+          <div className="min-w-0">
             <h2 id="response-title" className="text-base font-semibold tracking-tight">
               {submission
                 ? t('responses.title', { n: submission.number })
@@ -916,7 +919,10 @@ function ResponseDrawer({
                   <span> · {LOCALE_NAMES[submission.locale]}</span>
                 )}
                 {submission.source && (
-                  <span> · {t('responses.source', { source: submission.source })}</span>
+                  <span className="break-all">
+                    {' '}
+                    · {t('responses.source', { source: submission.source })}
+                  </span>
                 )}
                 {data?.version && <span className="font-mono"> · v{data.version}</span>}
               </p>
