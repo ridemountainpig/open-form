@@ -283,12 +283,12 @@ describe('emails for new responses', () => {
     expect(answersText(branched, { tier: 'gold', plan: 'a' })).toBe('tier: gold\nPlan: Gold');
   });
 
-  it("keeps a custom transport's free-text reason out of the log", async () => {
-    const send = vi.fn(async () => ({
-      ok: false as const,
-      retry: false,
-      reason: 'Recipient amy@example.com was rejected',
-    }));
+  it.each([
+    'Recipient amy@example.com was rejected',
+    'Diagnosis cancer',
+    'HTTP 400 Diagnosis cancer',
+  ])("keeps a custom transport's free-text reason out of the log: %s", async (reason) => {
+    const send = vi.fn(async () => ({ ok: false as const, retry: false, reason }));
     const sender = createEmailSender({
       transport: { name: 'Test', send },
       email: { from: 'rsvp@example.com', messages: [{ to: { field: 'email' } }] },
@@ -296,7 +296,7 @@ describe('emails for new responses', () => {
     await sender.send({ id: 'rsvp', schema }, submission(data));
     const logged = warn.mock.calls.flat().join(' ');
     expect(logged).toContain('(attempt 1/5): failed; giving up.');
-    expect(logged).not.toContain('amy@example.com');
+    expect(logged).not.toContain(reason);
   });
 
   it('notifies the organizer and confirms to the respondent', async () => {

@@ -229,8 +229,10 @@ export function answersText(schema: FormSchema, data: Record<string, unknown>): 
 }
 
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
-// A custom transport's reason could quote an address; only short codes reach the log.
-const loggable = (reason: string) => (/^[\w .:/-]{1,100}$/.test(reason) ? reason : 'failed');
+// A custom transport's reason could quote an address or an answer: only an
+// HTTP status with a machine code, or a fixed category, reaches the log.
+const LOGGABLE_REASON = /^(?:HTTP \d{3}(?: [a-z0-9_.]{1,80})?|timed out|unreachable)$/;
+const loggable = (reason: string) => (LOGGABLE_REASON.test(reason) ? reason : 'failed');
 
 export type EmailSender = {
   /** Settles once every email has been sent or given up on; never rejects. */

@@ -348,7 +348,7 @@ export default defineConfig({
 - `{ field: 'email' }` must name an `<Email>` field of the form; make it `required` when the confirmation matters.
 - The default confirmation is a short thank-you *without* the answers (anyone can type any address). To include them, write `text: ({ answersText }) => …` on purpose. `subject`/`text` take a string or a function of `{ form, submission, answersText }`; `html` is a function and must escape answers.
 - Tell the user to set `OPEN_FORM_RESEND_API_KEY` (Resend), or `OPEN_FORM_CLOUDFLARE_ACCOUNT_ID` + `OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN` (Cloudflare Email Service), on the server. Without a key nothing is sent.
-- Success copy may then mention the email without claiming it already arrived ("A confirmation is on its way to your inbox; check spam if you don't see it"). Never mention email when there is no `email` entry for this form.
+- Success copy must not assert that an email was sent: the provider key may be missing and delivery can fail. Something like "If a confirmation email arrives, keep it for your records" is fine. Never mention email when there is no `email` entry for this form.
 
 ### Putting a form on another site (embed)
 
