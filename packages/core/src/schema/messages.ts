@@ -68,6 +68,9 @@ export type Messages = {
   notFoundMessage: string;
   draftRestored: string;
   draftDiscard: string;
+  emailNotifySubject: string;
+  emailConfirmSubject: string;
+  emailConfirmText: string;
 };
 
 const en: Messages = {
@@ -137,6 +140,9 @@ const en: Messages = {
   notFoundMessage: 'The link may be mistyped, or this form is no longer available.',
   draftRestored: 'We restored the answers you left unfinished.',
   draftDiscard: 'Start over',
+  emailNotifySubject: 'New response #{number}: {title}',
+  emailConfirmSubject: 'We received your response: {title}',
+  emailConfirmText: 'Thanks! We received your response to {title}.',
 };
 
 const zhTW: Messages = {
@@ -204,6 +210,9 @@ const zhTW: Messages = {
   notFoundMessage: '連結可能有誤，或這份表單已不再公開。',
   draftRestored: '已還原你上次未完成的回答。',
   draftDiscard: '重新開始',
+  emailNotifySubject: '新回覆 #{number}：{title}',
+  emailConfirmSubject: '已收到你的回覆：{title}',
+  emailConfirmText: '謝謝！我們已收到你對「{title}」的回覆。',
 };
 
 // Mainland conventions: 您, 提交, 邮箱.
@@ -272,6 +281,9 @@ const zhCN: Messages = {
   notFoundMessage: '链接可能有误，或这份表单已不再公开。',
   draftRestored: '已恢复您上次未完成的回答。',
   draftDiscard: '重新开始',
+  emailNotifySubject: '新回复 #{number}：{title}',
+  emailConfirmSubject: '已收到您的回复：{title}',
+  emailConfirmText: '谢谢！我们已收到您对「{title}」的回复。',
 };
 
 // Polite form (です・ます), the norm for forms addressed to the public.
@@ -343,6 +355,9 @@ const ja: Messages = {
   notFoundMessage: 'リンクが間違っているか、このフォームは公開を終了しています。',
   draftRestored: '前回途中まで入力した回答を復元しました。',
   draftDiscard: '最初からやり直す',
+  emailNotifySubject: '新しい回答 #{number}：{title}',
+  emailConfirmSubject: '回答を受け付けました：{title}',
+  emailConfirmText: 'ありがとうございます。「{title}」への回答を受け付けました。',
 };
 
 const CATALOG: Record<Locale, Messages> = { en, 'zh-TW': zhTW, 'zh-CN': zhCN, ja };

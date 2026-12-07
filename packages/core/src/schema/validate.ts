@@ -32,6 +32,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // without a `maxLength` is checked against at most 1,000.
 const EMAIL_MAX_LENGTH = 254;
 const PATTERN_MAX_LENGTH = 1000;
+
+export function isEmailAddress(value: string): boolean {
+  return [...value].length <= EMAIL_MAX_LENGTH && EMAIL_RE.test(value);
+}
+
 const PHONE_RE = /^\+?[\d\s\-().]{6,}$/;
 // Custom fields take any JSON; bounded nesting keeps search and exports able to walk it.
 const CUSTOM_MAX_DEPTH = 10;
@@ -180,7 +185,7 @@ export function validateField(
     if (maxLength !== undefined && length > maxLength) {
       return format(messages.maxLength, { n: maxLength });
     }
-    if (field.type === 'email' && (length > EMAIL_MAX_LENGTH || !EMAIL_RE.test(value))) {
+    if (field.type === 'email' && !isEmailAddress(value)) {
       return messages.invalidEmail;
     }
     if (field.type === 'url' && !isValidUrl(value)) return messages.invalidUrl;

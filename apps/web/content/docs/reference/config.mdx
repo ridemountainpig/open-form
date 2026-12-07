@@ -78,6 +78,10 @@ loads `.env` itself.
       type: '{ url: string; forms?: string[] }[]',
       description: 'POST every new response to these URLs, optionally only for some forms.',
     },
+    email: {
+      type: '{ from: string; replyTo?: string; messages: EmailMessageConfig[] }',
+      description: 'Email each new response: a confirmation to the respondent ({ to: { field: \'email\' } }) or a notice to fixed addresses. Sent through Resend or Cloudflare Email Service; see Email.',
+    },
     embed: {
       type: '{ origins?: string[] }',
       description: 'Sites that may frame forms and call the public form API. Use * for any site.',
@@ -98,9 +102,10 @@ An unknown `locale`, an invalid `timeZone` or a `studio.public` other than
 `'read-only'` fails loudly: `open-form dev`,
 `build`, `check` and the other commands that read this file stop with the
 error. Saved while `open-form dev` runs, a broken config is reported and the
-server keeps the previous one until you fix it. `webhooks` and `embed.origins`
-are checked when the server sets up the API; see
-[Webhooks](/docs/deploy/webhooks) and [Embed](/docs/deploy/embed#allow-the-site).
+server keeps the previous one until you fix it. `webhooks`, `email` and
+`embed.origins` are checked when the server sets up the API; see
+[Webhooks](/docs/deploy/webhooks), [Email](/docs/deploy/email) and
+[Embed](/docs/deploy/embed#allow-the-site).
 
 ## Common recipes
 
@@ -131,6 +136,23 @@ the server starts, not copied into the build. Leave the entry out when the
 variable is unset, as above: a missing URL is refused like any other invalid
 one, so `open-form start` won't start, and under `open-form dev` or in a
 Next.js route every API request fails. See [Webhooks](/docs/deploy/webhooks).
+
+### Email a confirmation and notify yourself
+
+```ts
+export default defineConfig({
+  email: {
+    from: 'Meetup <rsvp@example.com>',
+    messages: [
+      { to: 'host@example.com', replyTo: { field: 'email' } },
+      { to: { field: 'email' } },
+    ],
+  },
+});
+```
+
+Set `OPEN_FORM_RESEND_API_KEY`, or `OPEN_FORM_CLOUDFLARE_ACCOUNT_ID` and
+`OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN`, on the server. See [Email](/docs/deploy/email).
 
 ### Embed forms on another site
 

@@ -38,6 +38,21 @@ export {
 } from './admin.ts';
 export type { Signer } from './crypto.ts';
 export { createSigner } from './crypto.ts';
+export type {
+  EmailMessage,
+  EmailSender,
+  EmailSendResult,
+  EmailTransport,
+} from './emails.ts';
+export {
+  answersText,
+  cloudflareEmailTransport,
+  createEmailSender,
+  emailProblems,
+  emailTransportFromEnv,
+  parseAddress,
+  resendTransport,
+} from './emails.ts';
 export type { ExportColumn } from './export.ts';
 export { formatCell, responseColumns, toCsv, toJsonExport } from './export.ts';
 export type { ExportFormat, FormExportOptions } from './form-export.ts';

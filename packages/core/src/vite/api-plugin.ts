@@ -17,6 +17,7 @@ import {
   createAdminGate,
   createOpenFormHandler,
   createSigner,
+  emailTransportFromEnv,
   type FormDefinition,
   type FormRegistry,
   type OpenFormHandler,
@@ -89,6 +90,7 @@ export function apiPlugin(opts: ApiPluginOptions): Plugin {
       const adminPassword = process.env.OPEN_FORM_ADMIN_PASSWORD || undefined;
       const passwordProblem = adminPassword && adminPasswordProblem(adminPassword);
       if (passwordProblem) throw new Error(`OPEN_FORM_ADMIN_PASSWORD: ${passwordProblem}`);
+      const emailTransport = emailTransportFromEnv(process.env);
 
       let warned = false;
       // Without a password, Studio is open to direct requests on this machine.
@@ -134,6 +136,7 @@ export function apiPlugin(opts: ApiPluginOptions): Plugin {
             exposeErrors: true,
             adminAuth,
             webhookSecret: process.env.OPEN_FORM_WEBHOOK_SECRET || undefined,
+            emailTransport,
             turnstileSecret: process.env.OPEN_FORM_TURNSTILE_SECRET || undefined,
             turnstileSiteKey: process.env.OPEN_FORM_TURNSTILE_SITE_KEY || undefined,
             turnstileTestKeys: true,

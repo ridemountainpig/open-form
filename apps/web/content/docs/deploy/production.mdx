@@ -78,6 +78,9 @@ environment win, so your platform's settings override the file.
 | `OPEN_FORM_DB` | SQLite file path (default: `storage.path` in `open-form.config.ts`, else `.open-form/open-form.db`). |
 | `OPEN_FORM_SECRET` | Signs timing tokens and Studio sessions, and hashes visitor ids (default: generated into a `secret` file next to the database). At least 16 characters. Keep it stable and private. |
 | `OPEN_FORM_WEBHOOK_SECRET` | Signs [webhook](/docs/deploy/webhooks) deliveries. Base64, optionally prefixed `whsec_` as the Standard Webhooks libraries expect. |
+| `OPEN_FORM_RESEND_API_KEY` | Sends [email](/docs/deploy/email) through Resend. |
+| `OPEN_FORM_CLOUDFLARE_ACCOUNT_ID` | With `OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN`, sends [email](/docs/deploy/email) through Cloudflare Email Service. |
+| `OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN` | A Cloudflare API token that may send email. |
 | `OPEN_FORM_TURNSTILE_SECRET` | Verifies [Cloudflare Turnstile](/docs/core-feature/submissions#cloudflare-turnstile) tokens for forms with `protection.turnstile`. Without it those forms refuse responses. |
 | `OPEN_FORM_TURNSTILE_SITE_KEY` | The [Cloudflare Turnstile](/docs/core-feature/submissions#cloudflare-turnstile) site key for forms with `turnstile: true` or Studio's Turnstile switch. With the secret, Studio can turn Turnstile on. |
 | `OPEN_FORM_TRUST_PROXY` | Number of reverse proxies in front of the server (usually `1`), or `true` for one. Lets rate limits and sign-in attempts count each visitor instead of the proxy. |

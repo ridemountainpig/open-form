@@ -1,0 +1,112 @@
+---
+title: Email
+seoTitle: "Email confirmations and notifications for form responses"
+description: Send a confirmation to the respondent and a notice to the organizer for every new response, through Resend or Cloudflare Email Service.
+---
+
+Open Form can email each new response: a confirmation to the person who
+answered, a notice to you, or both. It sends through
+[Resend](https://resend.com) or
+[Cloudflare Email Service](https://developers.cloudflare.com/email-service/),
+whichever you give it a key for.
+
+```ts title="open-form.config.ts"
+import { defineConfig } from '@open-form-build/core';
+
+export default defineConfig({
+  email: {
+    from: 'Developer Meetup <rsvp@example.com>',
+    messages: [
+      // A notice to the organizer, with every answer. Reply goes to the respondent.
+      { to: 'host@example.com', replyTo: { field: 'email' }, forms: ['meetup'] },
+      // A confirmation to the address the respondent entered.
+      { to: { field: 'email' }, forms: ['meetup'] },
+    ],
+  },
+});
+```
+
+Then set the provider's key in the server's environment:
+
+| Provider | Variables |
+| --- | --- |
+| Resend | `OPEN_FORM_RESEND_API_KEY`: an API key with sending access. |
+| Cloudflare Email Service | `OPEN_FORM_CLOUDFLARE_ACCOUNT_ID` and `OPEN_FORM_CLOUDFLARE_EMAIL_TOKEN`: an API token that may send email. |
+
+Set one provider, not both. `from` must be on a domain you verified with that
+provider. Without a key, the server warns once when it starts and sends nothing,
+so `open-form dev` on a laptop without the production variables just skips email.
+
+## Options
+
+| Field | Effect |
+| --- | --- |
+| `email.from` | The sender: `'Name <address>'` or a bare address. |
+| `email.replyTo` | Default reply-to for every message. |
+| `messages[].to` | Fixed addresses (`'a@example.com'` or a list), or `{ field: 'email' }` for the address the respondent entered. The field must be an `<Email>` field of the form. |
+| `messages[].forms` | Only these form ids. Default: every form. |
+| `messages[].replyTo` | An address, or `{ field: 'email' }` so replying to the notice writes to the respondent. |
+| `messages[].from` | This message's sender, instead of `email.from`. |
+| `messages[].subject` | A string, or a function of the response. |
+| `messages[].text` | The plain-text body: a string, or a function of the response. |
+| `messages[].html` | A function of the response that returns an HTML body, sent along with the text. |
+
+The functions get `{ form, submission, answersText }`: the form's id and title,
+the stored response (`id`, `number`, `createdAt`, `locale`, `data`) and every
+answer as `Label: value` lines, choices by their labels.
+
+```ts
+{
+  to: { field: 'email' },
+  forms: ['meetup'],
+  subject: ({ submission }) => `See you on Friday, ${submission.data.name}`,
+  text: ({ answersText }) =>
+    `Thanks for signing up. Here is what you told us:\n\n${answersText}\n\nDoors open at 7 PM.`,
+}
+```
+
+<Callout type="warn">
+  `html` is your markup: escape every answer you put in it. Answers are written by
+  strangers.
+</Callout>
+
+## Default content
+
+Without `subject` and `text`:
+
+- To fixed addresses: "New response #42: Developer Meetup", with every answer.
+- To the respondent: "We received your response: Developer Meetup" and a short
+  thank-you, **without** the answers. Anyone can type any address into a public
+  form, so a default that echoed the answers would let strangers send arbitrary
+  text from your domain. Include them on purpose with `text` when the form needs
+  it, and keep [rate limits and Turnstile](/docs/core-feature/submissions) on.
+
+Default subjects and bodies are written in the language the respondent used
+(English, 繁體中文, 简体中文 or 日本語).
+
+## Delivery
+
+- Emails are sent after the response is saved; the respondent never waits for
+  them. A honeypot catch sends nothing.
+- A rate limit, a server error, a timeout (10 seconds) or a network error is
+  retried like a [webhook](/docs/deploy/webhooks#delivery-and-retries): 5 attempts over about
+  13 minutes. A request the provider rejects (a bad key, an unverified domain) is
+  not retried.
+- Resend gets an `Idempotency-Key` per response and message, so a retry after a
+  timeout doesn't send twice.
+- Logs name the message and the response number, never addresses or answers.
+- On serverless platforms pass `waitUntil` so email can finish after the
+  response; see [Next.js](/docs/deploy/nextjs) and [Vercel](/docs/deploy/vercel).
+
+## Other providers
+
+`createOpenFormHandler` takes an `emailTransport`: any object with a `name` and a
+`send(message)` that returns `{ ok: true }` or `{ ok: false, retry, reason }`.
+`resendTransport`, `cloudflareEmailTransport` and `emailTransportFromEnv` are
+exported from `@open-form-build/core/server`, so a Worker can wrap its
+`send_email` binding the same way.
+
+<Cards>
+  <Card title="Webhooks" href="/docs/deploy/webhooks" />
+  <Card title="Configuration" href="/docs/reference/config" />
+</Cards>
