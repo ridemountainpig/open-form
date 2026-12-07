@@ -106,6 +106,7 @@ export function createOpenFormApp(opts: OpenFormAppOptions = {}): OpenFormApp {
     const publicStudio = config.studio?.public === 'read-only';
     const trustProxy = config.trustProxy ?? parseTrustProxy(process.env.OPEN_FORM_TRUST_PROXY) ?? 1;
 
+    const emailTransport = emailTransportFromEnv(process.env);
     const target = resolveVercelStorage(root, config);
     let storage = opts.storage;
     if (!storage) {
@@ -139,7 +140,7 @@ export function createOpenFormApp(opts: OpenFormAppOptions = {}): OpenFormApp {
       adminAuth: adminPassword ? { password: adminPassword } : undefined,
       publicStudio: publicStudio ? 'read-only' : undefined,
       webhookSecret: process.env.OPEN_FORM_WEBHOOK_SECRET || undefined,
-      emailTransport: emailTransportFromEnv(process.env),
+      emailTransport,
       turnstileSecret: process.env.OPEN_FORM_TURNSTILE_SECRET || undefined,
       turnstileSiteKey: process.env.OPEN_FORM_TURNSTILE_SITE_KEY || undefined,
       waitUntil: opts.waitUntil,

@@ -263,6 +263,42 @@ describe('emails for new responses', () => {
     );
   });
 
+  it('labels a repeated name by the branch that was shown', () => {
+    const plan = (when: unknown[], label: string) => ({
+      name: 'plan',
+      type: 'radio' as const,
+      label: 'Plan',
+      page: 0,
+      when: when as never,
+      options: [{ value: 'a', label }],
+    });
+    const branched: FormSchema = {
+      ...schema,
+      fields: [
+        { name: 'tier', type: 'text', page: 0, when: [] },
+        plan([{ field: 'tier', equals: 'basic' }], 'Basic'),
+        plan([{ field: 'tier', equals: 'gold' }], 'Gold'),
+      ],
+    };
+    expect(answersText(branched, { tier: 'gold', plan: 'a' })).toBe('tier: gold\nPlan: Gold');
+  });
+
+  it("keeps a custom transport's free-text reason out of the log", async () => {
+    const send = vi.fn(async () => ({
+      ok: false as const,
+      retry: false,
+      reason: 'Recipient amy@example.com was rejected',
+    }));
+    const sender = createEmailSender({
+      transport: { name: 'Test', send },
+      email: { from: 'rsvp@example.com', messages: [{ to: { field: 'email' } }] },
+    });
+    await sender.send({ id: 'rsvp', schema }, submission(data));
+    const logged = warn.mock.calls.flat().join(' ');
+    expect(logged).toContain('(attempt 1/5): failed; giving up.');
+    expect(logged).not.toContain('amy@example.com');
+  });
+
   it('notifies the organizer and confirms to the respondent', async () => {
     const { sent, transport } = outbox();
     const { submit, settled } = handlerWith(

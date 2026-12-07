@@ -89,7 +89,7 @@ Default subjects and bodies are written in the language the respondent used
 - Emails are sent after the response is saved; the respondent never waits for
   them. A honeypot catch sends nothing.
 - A rate limit, a server error, a timeout (10 seconds) or a network error is
-  retried like a [webhook](/docs/deploy/webhooks#delivery): 5 attempts over about
+  retried like a [webhook](/docs/deploy/webhooks#delivery-and-retries): 5 attempts over about
   13 minutes. A request the provider rejects (a bad key, an unverified domain) is
   not retried.
 - Resend gets an `Idempotency-Key` per response and message, so a retry after a

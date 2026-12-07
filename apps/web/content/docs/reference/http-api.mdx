@@ -215,7 +215,7 @@ the API in another server.
 
 ```ts title="server.ts"
 import { createEntryRegistry, forwardedAddress } from '@open-form-build/core/node';
-import { createOpenFormHandler } from '@open-form-build/core/server';
+import { createOpenFormHandler, emailTransportFromEnv } from '@open-form-build/core/server';
 import { createSqliteStorage } from '@open-form-build/core/sqlite';
 import * as entry from './dist/server/entry.js'; // written by `open-form build`
 
@@ -225,6 +225,8 @@ export const handler = createOpenFormHandler({
   secret: process.env.OPEN_FORM_SECRET!,
   config: entry.config,
   adminAuth: { password: process.env.OPEN_FORM_ADMIN_PASSWORD! },
+  // sends `config.email` through Resend or Cloudflare, from their environment variables
+  emailTransport: emailTransportFromEnv(process.env),
   // behind one reverse proxy that appends the client to X-Forwarded-For
   clientAddress: (request) => forwardedAddress(request.headers.get('x-forwarded-for'), 1),
 });

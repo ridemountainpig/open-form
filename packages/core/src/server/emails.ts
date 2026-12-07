@@ -10,6 +10,7 @@ import {
   isLocale,
   type Locale,
   type OpenFormConfig,
+  resolveVisibleFields,
 } from '../schema/index.ts';
 import type { StoredSubmission } from '../storage/index.ts';
 import { formatCell } from './export.ts';
@@ -211,7 +212,8 @@ export function emailProblems(email: OpenFormConfig['email']): string[] {
 export function answersText(schema: FormSchema, data: Record<string, unknown>): string {
   const lines: string[] = [];
   const seen = new Set<string>();
-  for (const field of schema.fields) {
+  // A name can repeat in exclusive <When> branches: the visible one has the right labels.
+  for (const field of resolveVisibleFields(schema, data).fields) {
     if (seen.has(field.name)) continue;
     seen.add(field.name);
     const value = data[field.name];
@@ -227,6 +229,8 @@ export function answersText(schema: FormSchema, data: Record<string, unknown>): 
 }
 
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+// A custom transport's reason could quote an address; only short codes reach the log.
+const loggable = (reason: string) => (/^[\w .:/-]{1,100}$/.test(reason) ? reason : 'failed');
 
 export type EmailSender = {
   /** Settles once every email has been sent or given up on; never rejects. */
@@ -264,7 +268,7 @@ export function createEmailSender(opts: {
       const next = result.retry ? delays[attempt + 1] : undefined;
       // Never the addresses or the content: both are personal data.
       console.warn(
-        `[open-form] ${transport.name} couldn't send ${label} (attempt ${attempt + 1}/${delays.length}): ${result.reason}${
+        `[open-form] ${transport.name} couldn't send ${label} (attempt ${attempt + 1}/${delays.length}): ${loggable(result.reason)}${
           next === undefined ? '; giving up.' : `; retrying in ${next}s.`
         }`,
       );
