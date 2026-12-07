@@ -37,6 +37,8 @@ import { Button, cx, Dropdown, Popover } from './ui.tsx';
 /** Something the table can be filtered on: a question, or (no `field`) the submission time. */
 export type FilterProperty = {
   field?: string;
+  /** The link's `source`, recorded with the response rather than answered. */
+  meta?: 'source';
   label: string;
   type?: FieldType;
   options?: FieldOption[];
@@ -49,11 +51,12 @@ export type FilterDraft = { match: 'all' | 'any'; rules: FilterRule[] };
 export const EMPTY_FILTER: FilterDraft = { match: 'all', rules: [] };
 
 /** The table's sort; no `field` sorts by submission time. */
-export type ColumnSort = { field?: string; direction: 'asc' | 'desc' };
+export type ColumnSort = { field?: string; meta?: 'source'; direction: 'asc' | 'desc' };
 
-type Kind = 'text' | 'number' | 'select' | 'multi' | 'checkbox' | 'date' | 'submitted';
+type Kind = 'text' | 'number' | 'select' | 'multi' | 'checkbox' | 'date' | 'submitted' | 'source';
 
 function kindOf(property: FilterProperty): Kind {
+  if (property.meta === 'source') return 'source';
   if (property.field === undefined) return 'submitted';
   const choices = Boolean(property.options?.length);
   switch (property.type) {
@@ -81,6 +84,7 @@ const OPS: Record<Kind, ResponseFilterOp[]> = {
   checkbox: ['checked', 'unchecked'],
   date: ['on', 'before', 'after', 'onOrBefore', 'onOrAfter', 'between', 'empty', 'notEmpty'],
   submitted: ['pastDays', 'on', 'before', 'after', 'onOrBefore', 'onOrAfter', 'between'],
+  source: ['is', 'isNot', 'contains', 'notContains', 'startsWith', 'endsWith', 'empty', 'notEmpty'],
 };
 
 const SYMBOLS: Partial<Record<ResponseFilterOp, string>> = {
@@ -116,6 +120,7 @@ const ICONS: Partial<Record<FieldType, ReactNode>> = {
 };
 
 function iconOf(property: FilterProperty): ReactNode {
+  if (property.meta === 'source') return <Link />;
   if (property.field === undefined) return <Clock />;
   return (property.type && ICONS[property.type]) ?? <Type />;
 }
@@ -127,18 +132,29 @@ function opLabel(t: Translate, op: ResponseFilterOp, kind: Kind): string {
   return t(multi ?? (`filters.op.${op}` as MessageKey));
 }
 
-const sameProperty = (rule: { field?: string }, property: FilterProperty) =>
-  rule.field === property.field;
+type PropertyRef = { field?: string; meta?: 'source' };
+
+export const sameProperty = (rule: PropertyRef, property: PropertyRef) =>
+  rule.field === property.field && rule.meta === property.meta;
+
+/** The `field` or `meta` that names a property, for a rule or a sort. */
+export function propertyRef(property: PropertyRef): PropertyRef {
+  if (property.meta !== undefined) return { meta: property.meta };
+  return property.field !== undefined ? { field: property.field } : {};
+}
 
 export function propertyFor(
-  rule: { field?: string },
+  rule: PropertyRef,
   properties: FilterProperty[],
   t: Translate,
 ): FilterProperty {
   return (
     properties.find((p) => sameProperty(rule, p)) ?? {
-      field: rule.field,
-      label: rule.field ?? t('responses.submitted'),
+      ...propertyRef(rule),
+      label:
+        rule.meta === 'source'
+          ? t('responses.sourceColumn')
+          : (rule.field ?? t('responses.submitted')),
     }
   );
 }
@@ -148,8 +164,7 @@ let lastId = 0;
 /** A new rule on `property`; ones that need no value (a checkbox, the past 7 days) apply at once. */
 export function newRule(property: FilterProperty): FilterRule {
   const op = OPS[kindOf(property)][0] as ResponseFilterOp;
-  const rule: FilterRule = { id: `rule-${++lastId}`, op };
-  if (property.field !== undefined) rule.field = property.field;
+  const rule: FilterRule = { id: `rule-${++lastId}`, op, ...propertyRef(property) };
   if (op === 'pastDays') rule.value = 7;
   return rule;
 }
@@ -157,8 +172,7 @@ export function newRule(property: FilterProperty): FilterRule {
 function withOp(rule: FilterRule, op: ResponseFilterOp): FilterRule {
   const before = responseFilterValueKind(rule.op);
   const after = responseFilterValueKind(op);
-  const { id, field } = rule;
-  const next: FilterRule = { id, op, ...(field !== undefined ? { field } : {}) };
+  const next: FilterRule = { id: rule.id, op, ...propertyRef(rule) };
   if (before === after) return { ...rule, op };
   // A single day carries over into a range as its start, and back.
   if ((before === 'date' || before === 'range') && (after === 'date' || after === 'range')) {
@@ -196,7 +210,9 @@ export function filterQuery(draft: FilterDraft, timeZone: string): string {
   return JSON.stringify({
     ...(draft.match === 'any' && rules.length > 1 ? { match: 'any' } : {}),
     rules,
-    ...(rules.some((rule) => rule.field === undefined) ? { timeZone } : {}),
+    ...(rules.some((rule) => rule.field === undefined && rule.meta === undefined)
+      ? { timeZone }
+      : {}),
   });
 }
 
@@ -342,7 +358,7 @@ export function AddFilter({
         >
           {shown.map((property) => (
             <button
-              key={property.field ?? ''}
+              key={property.meta ?? property.field ?? ''}
               type="button"
               data-item
               onClick={() => pick(property)}
@@ -596,7 +612,7 @@ export function ColumnMenu({
     close();
     action();
   };
-  const field = property.field !== undefined ? { field: property.field } : {};
+  const field = propertyRef(property);
   const item = (key: string, icon: ReactNode, label: string, action: () => void, on = false) => (
     <button
       key={key}

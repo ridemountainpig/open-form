@@ -111,13 +111,33 @@ export function metaHeaders(opts: ExportMetaOptions, timeZone: string): string[]
   ];
 }
 
+/**
+ * Every header of a table: the columns before the answers, then each field's,
+ * with a field whose header matches one of those (a question labeled "Source")
+ * written as `label (name)` so the two can't be confused.
+ */
+export function tableHeaders(
+  columns: readonly ExportColumn[],
+  opts: ExportMetaOptions,
+  timeZone: string,
+): string[] {
+  const meta = metaHeaders(opts, timeZone);
+  const taken = new Set(meta.map((h) => h.toLowerCase()));
+  return [
+    ...meta,
+    ...columns.map((c) =>
+      taken.has(c.header.toLowerCase()) ? `${c.header} (${c.key})` : c.header,
+    ),
+  ];
+}
+
 export function toCsv(
   columns: readonly ExportColumn[],
   rows: readonly StoredSubmission[],
   opts: ExportMetaOptions = {},
 ): string {
   const timeZone = opts.timeZone ?? DEFAULT_TIME_ZONE;
-  const header = [...metaHeaders(opts, timeZone), ...columns.map((c) => c.header)];
+  const header = tableHeaders(columns, opts, timeZone);
   const lines = [header.map(csvCell).join(',')];
   for (const row of rows) {
     const cells = [

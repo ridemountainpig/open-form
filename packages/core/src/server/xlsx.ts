@@ -5,7 +5,7 @@ import {
   type ExportMetaOptions,
   formatCell,
   localeName,
-  metaHeaders,
+  tableHeaders,
 } from './export.ts';
 
 export const XLSX_CONTENT_TYPE =
@@ -33,7 +33,7 @@ export async function toXlsx(
   opts: XlsxOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   const timeZone = opts.timeZone ?? DEFAULT_TIME_ZONE;
-  const header = [...metaHeaders(opts, timeZone), ...columns.map((c) => c.header)].map(
+  const header = tableHeaders(columns, opts, timeZone).map(
     (value): Cell => ({ value, style: HEADER }),
   );
   const table: Array<Array<Cell | null>> = [header];

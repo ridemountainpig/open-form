@@ -7,6 +7,8 @@ import { answerTexts } from './response-filter.ts';
 export type ResponseSort = {
   /** The answer to sort by. Without it, responses sort by when they were submitted. */
   field?: string;
+  /** Sort by something recorded with the response instead of an answer: the link's `source`. */
+  meta?: 'source';
   direction: 'asc' | 'desc';
   /**
    * A choice question's option values in form order. Answers then sort by an
@@ -26,12 +28,15 @@ export function parseResponseSort(input: unknown): ResponseSort {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('sort must be an object with a direction');
   }
-  const { field, direction, values } = input as Record<string, unknown>;
+  const { field, meta, direction, values } = input as Record<string, unknown>;
   if (direction !== 'asc' && direction !== 'desc') {
     throw new Error('direction must be "asc" or "desc"');
   }
   if (field !== undefined && (typeof field !== 'string' || !field || field.length > MAX_TEXT)) {
     throw new Error('field must be a field name');
+  }
+  if (meta !== undefined && (meta !== 'source' || field !== undefined)) {
+    throw new Error('meta must be "source", without a field');
   }
   if (
     values !== undefined &&
@@ -44,15 +49,25 @@ export function parseResponseSort(input: unknown): ResponseSort {
   return {
     direction,
     ...(field !== undefined ? { field: field as string } : {}),
+    ...(meta !== undefined ? { meta: 'source' as const } : {}),
     ...(values !== undefined && field !== undefined ? { values: values as string[] } : {}),
   };
 }
 
-/** The sort key of each response's answer to `sort.field`. Runs `parseResponseSort` first. */
+/** Whether the sort is on a column rather than the default submission order. */
+export function isColumnSort(sort: ResponseSort | undefined): boolean {
+  return sort?.field !== undefined || sort?.meta !== undefined;
+}
+
+/**
+ * The sort key of each response's answer to `sort.field`, or of its `source`
+ * for `meta: 'source'`. Runs `parseResponseSort` first.
+ */
 export function responseSortKey(
   sort: ResponseSort,
-): (data: Record<string, unknown>) => ResponseSortKey {
-  const { field, values } = parseResponseSort(sort);
+): (data: Record<string, unknown>, source?: string | null) => ResponseSortKey {
+  const { field, meta, values } = parseResponseSort(sort);
+  if (meta === 'source') return (_data, source) => source || null;
   if (field === undefined) return () => null;
   const place = values ? new Map(values.map((v, i) => [v, i])) : null;
   return (data) => {

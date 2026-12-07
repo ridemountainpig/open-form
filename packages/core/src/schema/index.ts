@@ -98,6 +98,7 @@ export {
 export type { ResponseSort, ResponseSortKey } from './response-sort.ts';
 export {
   compareResponseSortKeys,
+  isColumnSort,
   parseResponseSort,
   responseSortKey,
 } from './response-sort.ts';

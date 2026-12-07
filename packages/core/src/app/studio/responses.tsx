@@ -50,8 +50,10 @@ import {
   type FilterProperty,
   filterQuery,
   newRule,
+  propertyRef,
   readyCount,
   SortChip,
+  sameProperty,
   sortQuery,
 } from './response-filters.tsx';
 import { useReadOnly } from './session.tsx';
@@ -186,15 +188,27 @@ export function Responses() {
     refresh: REFRESH_MS,
   });
   const items = page.data?.items ?? [];
-  // Only once a response on this page came from a `?source=` link, so other forms keep their columns.
-  const showSource = items.some((item) => item.source);
+  // Only once a response on this page came from a `?source=` link (or the table is
+  // sorted or filtered on it), so other forms keep their columns.
+  const showSource =
+    items.some((item) => item.source) ||
+    sort?.meta === 'source' ||
+    filterDraft.rules.some((rule) => rule.meta === 'source');
   const allColumns = page.data?.columns ?? [];
   const submitted: FilterProperty = { label: t('responses.submitted') };
+  const sourceLabel = t('responses.sourceColumn');
+  const source: FilterProperty = { meta: 'source', label: sourceLabel };
+  // A question labeled like the Source column is told apart by its name, as in exports.
+  const headerOf = (c: { key: string; header: string }) =>
+    showSource && c.header.toLowerCase() === sourceLabel.toLowerCase()
+      ? `${c.header} (${c.key})`
+      : c.header;
   const properties: FilterProperty[] = [
     submitted,
+    ...(showSource ? [source] : []),
     ...allColumns.map((c) => ({
       field: c.key,
-      label: c.header,
+      label: headerOf(c),
       type: c.type ?? fields.get(c.key)?.type,
       options: fields.get(c.key)?.options,
     })),
@@ -373,7 +387,7 @@ export function Responses() {
           <Dropdown
             label={t('sort.label')}
             showLabel
-            value={sort ? String(properties.findIndex((p) => p.field === sort.field)) : 'newest'}
+            value={sort ? String(properties.findIndex((p) => sameProperty(p, sort))) : 'newest'}
             options={[
               { value: 'newest', label: t('sort.newest') },
               ...properties.map((p, index) => ({ value: String(index), label: p.label })),
@@ -383,10 +397,7 @@ export function Responses() {
               setSort(
                 value === 'newest' || !property
                   ? null
-                  : {
-                      ...(property.field !== undefined && { field: property.field }),
-                      direction: 'asc',
-                    },
+                  : { ...propertyRef(property), direction: 'asc' },
               );
             }}
           />
@@ -580,8 +591,13 @@ export function Responses() {
                     />
                   </th>
                   {showSource && (
-                    <th scope="col" className="py-2.5 pr-4 font-medium whitespace-nowrap">
-                      {t('responses.sourceColumn')}
+                    <th scope="col" className="py-1.5 pr-4 font-medium">
+                      <ColumnMenu
+                        property={source}
+                        sort={sort}
+                        onSort={setSort}
+                        onFilter={addFilter}
+                      />
                     </th>
                   )}
                   {columns.map((c) => (
@@ -590,7 +606,7 @@ export function Responses() {
                         property={
                           properties.find((p) => p.field === c.key) ?? {
                             field: c.key,
-                            label: c.header,
+                            label: headerOf(c),
                           }
                         }
                         sort={sort}

@@ -450,6 +450,21 @@ describe('sources', () => {
     expect(csv).toMatch(/\r\n2,[^,]+,,Alex,/);
   });
 
+  it('tells a question labeled Source apart from the Source column', async () => {
+    const handler = makeHandler();
+    expect((await handler(post(alex, { source: 'poster' }))).status).toBe(201);
+    await storage.ensureFormVersion('meetup', 'old', {
+      id: 'meetup',
+      pages: [],
+      fields: [{ name: 'heard', label: 'Source', type: 'text', when: [] }],
+    } as never);
+    const csv = await (
+      await handler(new Request(`${ORIGIN}/api/forms/meetup/export?format=csv`))
+    ).text();
+    expect(csv).toContain(',Source,');
+    expect(csv).toContain('Source (heard)');
+  });
+
   it('leaves the Source column out when no response has one', async () => {
     const handler = makeHandler();
     expect((await handler(post(alex))).status).toBe(201);

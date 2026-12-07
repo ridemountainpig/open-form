@@ -1,5 +1,10 @@
 import { ADD, PACKAGE_MANAGERS } from '../cli/package-managers.ts';
-import type { FormOverrides, FormSchema, FormValues } from '../schema/index.ts';
+import {
+  type FormOverrides,
+  type FormSchema,
+  type FormValues,
+  isColumnSort,
+} from '../schema/index.ts';
 import { countersFor, planVersions, RESTORE_NOT_EMPTY } from '../storage/dump.ts';
 import type {
   CreateSubmissionResult,
@@ -425,7 +430,7 @@ export async function createPostgresStorage(opts: PostgresStorageOptions): Promi
       }
       const clause = where.join(' AND ');
       // Filters and column sorts run the same JavaScript as every other adapter.
-      if (opts.filter || opts.sort?.field !== undefined) {
+      if (opts.filter || isColumnSort(opts.sort)) {
         const { rows } = await pool.query(
           `SELECT * FROM ${t('submissions')} WHERE ${clause} ORDER BY number DESC`,
           params,

@@ -146,6 +146,47 @@ export function storageContract(name: string, open: () => Promise<StorageAdapter
       await storage.close();
     });
 
+    it('sorts and filters by the link source, apart from an answer named source', async () => {
+      const storage = await open();
+      const version = await storage.ensureFormVersion('f', 'v1', {
+        id: 'f',
+        pages: [],
+        fields: [],
+      });
+      const add = (name: string, source: string | null) =>
+        storage.createSubmission({
+          formId: 'f',
+          formVersionId: version.id,
+          data: { name, source: 'friend' },
+          source,
+        });
+      await add('Amy', 'poster-1f');
+      await add('Ben', null);
+      await add('Cleo', 'ig-story');
+      const names = async (opts: Parameters<StorageAdapter['listSubmissions']>[1]) =>
+        (await storage.listSubmissions('f', opts)).items.map((s) => s.data.name);
+      expect(await names({ sort: { meta: 'source', direction: 'asc' } })).toEqual([
+        'Cleo',
+        'Amy',
+        'Ben',
+      ]);
+      expect(await names({ sort: { meta: 'source', direction: 'desc' } })).toEqual([
+        'Amy',
+        'Cleo',
+        'Ben',
+      ]);
+      expect(
+        await names({ filter: { rules: [{ meta: 'source', op: 'is', value: 'poster-1f' }] } }),
+      ).toEqual(['Amy']);
+      expect(await names({ filter: { rules: [{ meta: 'source', op: 'empty' }] } })).toEqual([
+        'Ben',
+      ]);
+      expect(
+        await names({ filter: { rules: [{ field: 'source', op: 'is', value: 'poster-1f' }] } }),
+      ).toEqual([]);
+      await storage.close();
+    });
+
     it('keeps one version per form and version string', async () => {
       const storage = await open();
       const schema = { id: 'f', pages: [], fields: [] };

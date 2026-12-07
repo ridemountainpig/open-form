@@ -147,3 +147,19 @@ describe('parseResponseFilter', () => {
     expect(responseFilterRuleProblem({ field: 'a', op: 'empty' })).toBeUndefined();
   });
 });
+
+describe('source rules', () => {
+  it('test the link source, not an answer named source', () => {
+    const test = responseFilterTest({ rules: [{ meta: 'source', op: 'startsWith', value: 'ig' }] });
+    const at = '2026-12-01T00:00:00Z';
+    expect(test({ data: { source: 'poster' }, createdAt: at, source: 'ig-story' })).toBe(true);
+    expect(test({ data: { source: 'ig-story' }, createdAt: at, source: 'poster' })).toBe(false);
+    expect(test({ data: {}, createdAt: at })).toBe(false);
+  });
+
+  it('refuses date rules on the source', () => {
+    expect(() =>
+      parseResponseFilter({ rules: [{ meta: 'source', op: 'pastDays', value: 7 }] }),
+    ).toThrow();
+  });
+});
