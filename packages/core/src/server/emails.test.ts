@@ -288,6 +288,7 @@ describe('emails for new responses', () => {
     'Diagnosis cancer',
     'HTTP 400 Diagnosis cancer',
     'HTTP 400 cancer',
+    'HTTP 400 email.sending.error.cancer',
   ])("keeps a custom transport's free-text reason out of the log: %s", async (reason) => {
     const send = vi.fn(async () => ({ ok: false as const, retry: false, reason }));
     const sender = createEmailSender({

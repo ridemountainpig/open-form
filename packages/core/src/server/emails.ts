@@ -253,13 +253,33 @@ const RESEND_CODES = new Set([
   'security_error',
   'validation_error',
 ]);
-const CLOUDFLARE_CODE = /^email\.sending\.error(?:\.[a-z_]+){1,4}$/;
+const CLOUDFLARE_CODES = new Set([
+  'email.sending.error.authentication.bad_token_type',
+  'email.sending.error.authentication.forbidden',
+  'email.sending.error.authentication.not_entitled',
+  'email.sending.error.authentication.unauthorized',
+  'email.sending.error.authentication.upstream',
+  'email.sending.error.email.account_suspended',
+  'email.sending.error.email.invalid',
+  'email.sending.error.email.no_content_length',
+  'email.sending.error.email.recipient_plan_restricted',
+  'email.sending.error.email.recipient_suppressed',
+  'email.sending.error.email.sender_not_configured',
+  'email.sending.error.email.sending_disabled',
+  'email.sending.error.email.sending_not_ready',
+  'email.sending.error.email.too_big',
+  'email.sending.error.internal_server',
+  'email.sending.error.invalid_request_schema',
+  'email.sending.error.not_found',
+  'email.sending.error.not_implemented',
+  'email.sending.error.throttled',
+]);
 function loggable(reason: string): string {
   if (reason === 'timed out' || reason === 'unreachable') return reason;
   const match = /^(HTTP \d{3})(?: (.+))?$/.exec(reason);
   if (!match) return 'failed';
   const [, status, code] = match;
-  return code && (RESEND_CODES.has(code) || CLOUDFLARE_CODE.test(code))
+  return code && (RESEND_CODES.has(code) || CLOUDFLARE_CODES.has(code))
     ? `${status} ${code}`
     : (status as string);
 }
